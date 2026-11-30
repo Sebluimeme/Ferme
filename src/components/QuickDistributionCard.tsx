@@ -33,6 +33,11 @@ const formatUnites = (unites: number) => new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 2,
 }).format(unites);
 
+const formatTonnes = (tonnes: number) => new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 2,
+}).format(tonnes);
+
 const formatDistribution = (distribution: DistributionFourrage) => {
   const unite = distribution.unite === "balle" ? "balle" : "botte";
   const typeFourrage = distribution.typeFourrage ?? "foin";
@@ -98,6 +103,9 @@ export default function QuickDistributionCard({
     () => stockFoinRestant(activitesFourrage, distributionsFourrage),
     [activitesFourrage, distributionsFourrage]
   );
+  const pourcentageStockRestant = stock.tonnesEnregistrees > 0
+    ? Math.min(100, Math.max(0, Math.round((stock.tonnesRestantesEstimees / stock.tonnesEnregistrees) * 100)))
+    : 0;
   const distributionsTriees = useMemo(
     () => [...distributionsFourrage].sort((a, b) => {
       const parDate = b.dateDistribution.localeCompare(a.dateDistribution);
@@ -169,6 +177,11 @@ export default function QuickDistributionCard({
             <p><strong className="text-xl">{formatUnites(stock.ballesRestantes)}</strong> <span className="text-sm font-semibold">balles</span></p>
           </div>
         </div>
+        <p className="mt-2 text-right text-xs font-medium tabular-nums text-stone-600">
+          ≈ {formatTonnes(stock.tonnesRestantesEstimees)} t restantes sur {formatTonnes(stock.tonnesEnregistrees)} t
+          <span className="mx-1.5 text-stone-500" aria-hidden="true">·</span>
+          <strong className="text-sm text-stone-800">{pourcentageStockRestant} %</strong>
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-4">
