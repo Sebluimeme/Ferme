@@ -29,14 +29,9 @@ const formatDate = (iso: string) => {
     .format(new Date(`${iso}T12:00:00`));
 };
 
-const formatTonnes = (tonnes: number) => new Intl.NumberFormat("fr-FR", {
-  minimumFractionDigits: 1,
+const formatUnites = (unites: number) => new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 2,
-}).format(tonnes);
-
-const formatBottes = (bottes: number) => new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 2,
-}).format(bottes);
+}).format(unites);
 
 const formatDistribution = (distribution: DistributionFourrage) => {
   const unite = distribution.unite === "balle" ? "balle" : "botte";
@@ -103,9 +98,6 @@ export default function QuickDistributionCard({
     () => stockFoinRestant(activitesFourrage, distributionsFourrage),
     [activitesFourrage, distributionsFourrage]
   );
-  const pourcentageStockRestant = stock.tonnesEnregistrees > 0
-    ? Math.min(100, Math.max(0, Math.round((stock.tonnesRestantesEstimees / stock.tonnesEnregistrees) * 100)))
-    : 0;
   const distributionsTriees = useMemo(
     () => [...distributionsFourrage].sort((a, b) => {
       const parDate = b.dateDistribution.localeCompare(a.dateDistribution);
@@ -170,40 +162,13 @@ export default function QuickDistributionCard({
       </div>
 
       <div className="mb-4 rounded-lg border border-stone-200 bg-stone-50 p-3" aria-label="Stock de foin restant">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div>
-            <p className="text-sm font-semibold text-stone-700">Stock de foin restant</p>
-            <p className="mt-0.5 text-xs text-stone-600">Toutes années confondues</p>
-          </div>
-          <div className="text-right font-bold tabular-nums text-stone-950">
-            <p className="text-xl">
-              {formatBottes(stock.unitesRestantes)} botte{stock.unitesRestantes === 1 ? "" : "s"}
-            </p>
-            <p className="mt-0.5 text-sm font-semibold text-stone-700">
-              {formatTonnes(stock.tonnesRestantesEstimees)} t
-              <span className="mx-2 text-stone-500" aria-hidden="true">·</span>
-              {pourcentageStockRestant} %
-            </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <p className="text-sm font-semibold text-stone-700">Stock de foin</p>
+          <div className="flex items-baseline gap-4 tabular-nums text-stone-950">
+            <p><strong className="text-xl">{formatUnites(stock.bottesRestantes)}</strong> <span className="text-sm font-semibold">bottes</span></p>
+            <p><strong className="text-xl">{formatUnites(stock.ballesRestantes)}</strong> <span className="text-sm font-semibold">balles</span></p>
           </div>
         </div>
-        <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-stone-200"
-          role="progressbar"
-          aria-label="Pourcentage du stock de foin restant"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pourcentageStockRestant}
-        >
-          <div
-            className="h-full rounded-full bg-brand-600 transition-[width]"
-            style={{ width: `${pourcentageStockRestant}%` }}
-          />
-        </div>
-        <p className="mt-2 text-xs text-stone-600">
-          {formatBottes(stock.unitesEnregistrees)} bottes enregistrées − {formatBottes(stock.unitesDistribuees)} distribuées
-          <span> · </span>
-          {formatTonnes(stock.tonnesEnregistrees)} t enregistrées − {formatTonnes(stock.tonnesDistribueesEstimees)} t distribuées estimées
-        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-4">

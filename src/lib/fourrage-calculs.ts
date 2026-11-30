@@ -204,6 +204,12 @@ export interface DistributionCalc {
 }
 
 export interface StockFoinRestant {
+  bottesEnregistrees: number;
+  ballesEnregistrees: number;
+  bottesDistribuees: number;
+  ballesDistribuees: number;
+  bottesRestantes: number;
+  ballesRestantes: number;
   unitesEnregistrees: number;
   unitesDistribuees: number;
   unitesRestantes: number;
@@ -231,6 +237,13 @@ function poidsUnitaireKg(activite: ActiviteCalc): number | null {
   return (tonnes * 1000) / quantite;
 }
 
+function uniteFoin(activite: ActiviteCalc): "botte" | "balle" {
+  if (activite.formatBotte === "grande") return "balle";
+  if (activite.formatBotte === "petite") return "botte";
+  const poidsKg = poidsUnitaireKg(activite);
+  return poidsKg !== null && poidsKg >= SEUIL_BALLE_LEGACY_KG ? "balle" : "botte";
+}
+
 /**
  * Poids moyens pondérés par le nombre d'unités réellement enregistré.
  * Les anciennes activités sans format sont classées par leur poids unitaire :
@@ -248,13 +261,7 @@ export function poidsMoyensFoin(activites: ActiviteCalc[], annee?: number) {
       const quantite = Number(activite.nombreBottes);
       const poidsKg = poidsUnitaireKg(activite);
       if (!Number.isFinite(quantite) || quantite <= 0 || poidsKg === null) return;
-      const unite = activite.formatBotte === "grande"
-        ? "balle"
-        : activite.formatBotte === "petite"
-          ? "botte"
-          : poidsKg >= SEUIL_BALLE_LEGACY_KG
-            ? "balle"
-            : "botte";
+      const unite = uniteFoin(activite);
       groupes[unite].poidsKg += poidsKg * quantite;
       groupes[unite].quantite += quantite;
     });
@@ -283,16 +290,33 @@ export function stockFoinRestant(
   annee?: number
 ): StockFoinRestant {
   const stock = stockFoin(activites, annee);
-  const unitesEnregistrees = stock.bottesRecoltees + stock.bottesAchetees;
+  const stockParUnite = activites
+    .filter((activite) => activite.typeActivite === "foin" && (annee === undefined || anneeActivite(activite) === annee))
+    .reduce((totaux, activite) => {
+      const quantite = Number(activite.nombreBottes);
+      if (!Number.isFinite(quantite) || quantite <= 0) return totaux;
+      totaux[uniteFoin(activite)] += quantite;
+      return totaux;
+    }, { botte: 0, balle: 0 });
+  const bottesEnregistrees = stockParUnite.botte;
+  const ballesEnregistrees = stockParUnite.balle;
   const distributionsFoin = distributions.filter((distribution) => (distribution.typeFourrage ?? "foin") === "foin");
   const distributionsRetenues = annee === undefined
     ? distributionsFoin
     : distributionsFoin.filter((distribution) => Number.parseInt(distribution.dateDistribution.slice(0, 4), 10) === annee);
   const poidsMoyens = poidsMoyensFoin(activites, annee);
-  const unitesDistribuees = distributionsRetenues.reduce((total, distribution) => {
+  const distributionsParUnite = distributionsRetenues.reduce((totaux, distribution) => {
     const quantite = Number(distribution.quantite);
-    return total + (Number.isFinite(quantite) && quantite > 0 ? quantite : 0);
-  }, 0);
+    if (!Number.isFinite(quantite) || quantite <= 0) return totaux;
+    totaux[distribution.unite === "balle" ? "balle" : "botte"] += quantite;
+    return totaux;
+  }, { botte: 0, balle: 0 });
+  const bottesDistribuees = distributionsParUnite.botte;
+  const ballesDistribuees = distributionsParUnite.balle;
+  const bottesRestantes = Math.max(0, bottesEnregistrees - bottesDistribuees);
+  const ballesRestantes = Math.max(0, ballesEnregistrees - ballesDistribuees);
+  const unitesEnregistrees = bottesEnregistrees + ballesEnregistrees;
+  const unitesDistribuees = bottesDistribuees + ballesDistribuees;
   const kgDistribuesEstimes = distributionsRetenues.reduce((total, distribution) => {
     const quantite = Number(distribution.quantite);
     if (!Number.isFinite(quantite) || quantite <= 0) return total;
@@ -305,10 +329,18 @@ export function stockFoinRestant(
   const tonnesRestantesBrutes = stock.totalT - tonnesDistribueesEstimees;
 
   return {
+    bottesEnregistrees,
+    ballesEnregistrees,
+    bottesDistribuees,
+    ballesDistribuees,
+    bottesRestantes,
+    ballesRestantes,
     unitesEnregistrees,
     unitesDistribuees,
-    unitesRestantes: Math.max(0, unitesEnregistrees - unitesDistribuees),
-    unitesSansStock: Math.max(0, unitesDistribuees - unitesEnregistrees),
+    unitesRestantes: bottesRestantes + ballesRestantes,
+    unitesSansStock:
+      Math.max(0, bottesDistribuees - bottesEnregistrees)
+      + Math.max(0, ballesDistribuees - ballesEnregistrees),
     tonnesEnregistrees: stock.totalT,
     tonnesDistribueesEstimees,
     tonnesRestantesEstimees: Math.max(0, tonnesRestantesBrutes),

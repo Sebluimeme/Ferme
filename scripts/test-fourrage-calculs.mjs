@@ -292,12 +292,16 @@ test("les totaux de distribution filtrent le cheptel et la période", () => {
   assert(totalDistribuePeriode(DISTRIBUTIONS, "ovin", "2026-08-16", "2026-08-16") === 3);
 });
 
-test("le stock restant déduit toutes les bottes et balles distribuées", () => {
+test("le stock restant sépare les bottes et les balles distribuées", () => {
   const restant = stockFoinRestant(TOUTES, DISTRIBUTIONS);
   assert(restant.unitesEnregistrees === 316, "300 récoltées + 16 achetées");
   assert(restant.unitesDistribuees === 10, "3 + 2 + 1 + 4 distribuées");
-  assert(restant.unitesRestantes === 306, "316 - 10 restantes");
-  assert(restant.unitesSansStock === 0);
+  assert(restant.bottesEnregistrees === 316, "les anciennes petites unités sont des bottes");
+  assert(restant.ballesEnregistrees === 0, "aucune balle enregistrée");
+  assert(restant.bottesRestantes === 308, "316 - 8 bottes distribuées");
+  assert(restant.ballesRestantes === 0, "aucune balle disponible");
+  assert(restant.unitesRestantes === 308, "une balle distribuée ne diminue pas les bottes");
+  assert(restant.unitesSansStock === 2, "les deux balles distribuées sans stock sont signalées");
   assertClose(restant.tonnesEnregistrees, 5.214, "tonnage enregistré");
   assertClose(restant.poidsBotteMoyenKg, 16.5, "moyenne des bottes");
   assertClose(restant.poidsBalleMoyenKg, 300, "repli des balles");
@@ -335,6 +339,8 @@ test("les tonnes restantes utilisent les moyennes pondérées par format", () =>
   assertClose(restant.poidsBotteMoyenKg, 12.5, "(10 × 20 + 30 × 10) / 40");
   assertClose(restant.poidsBalleMoyenKg, 300, "(2 × 350 + 2 × 250) / 4");
   assert(!restant.poidsBotteDeRepli && !restant.poidsBalleDeRepli);
+  assert(restant.bottesRestantes === 36, "40 bottes - 4 distribuées");
+  assert(restant.ballesRestantes === 3, "4 balles - 1 distribuée");
   assertClose(restant.tonnesEnregistrees, 1.7);
   assertClose(restant.tonnesDistribueesEstimees, 0.35, "4 × 12,5 kg + 1 × 300 kg");
   assertClose(restant.tonnesRestantesEstimees, 1.35);
@@ -389,8 +395,10 @@ test("le stock restant ne devient jamais négatif et signale le dépassement", (
     unite: "balle",
     quantite: 8,
   }]);
-  assert(restant.unitesRestantes === 0);
-  assert(restant.unitesSansStock === 2);
+  assert(restant.bottesRestantes === 6, "les balles distribuées ne touchent pas aux bottes");
+  assert(restant.ballesRestantes === 0);
+  assert(restant.unitesRestantes === 6);
+  assert(restant.unitesSansStock === 8);
   assertClose(restant.tonnesRestantesEstimees, 0);
   assertClose(restant.tonnesSansStockEstimees, 2.301);
 });
