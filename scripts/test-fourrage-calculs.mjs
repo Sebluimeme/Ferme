@@ -306,6 +306,21 @@ test("le stock restant déduit toutes les bottes et balles distribuées", () => 
   assertClose(restant.tonnesRestantesEstimees, 4.482, "tonnage restant");
 });
 
+test("le stock restant cumule le stock et les distributions de toutes les années", () => {
+  const activites = [
+    { typeActivite: "foin", dateActivite: "2024-06-01", nombreBottes: 20, poidsTonne: 0.33 },
+    { typeActivite: "foin", dateActivite: "2026-06-01", nombreBottes: 30, poidsTonne: 0.495 },
+  ];
+  const distributions = [
+    { dateDistribution: "2024-11-01", cheptel: "ovin", unite: "botte", quantite: 4 },
+    { dateDistribution: "2026-11-01", cheptel: "bovin", unite: "botte", quantite: 6 },
+  ];
+  const restant = stockFoinRestant(activites, distributions);
+  assert(restant.unitesEnregistrees === 50, "les bottes des deux années sont comptées");
+  assert(restant.unitesDistribuees === 10, "les distributions des deux années sont déduites");
+  assert(restant.unitesRestantes === 40, "40 bottes restent réellement en stock");
+});
+
 test("les tonnes restantes utilisent les moyennes pondérées par format", () => {
   const activites = [
     { typeActivite: "foin", dateActivite: "2026-06-01", nombreBottes: 10, formatBotte: "petite", poidsBotteKg: 20, poidsTonne: 0.2 },
