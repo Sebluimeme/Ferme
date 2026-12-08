@@ -6,9 +6,9 @@ import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import BottomNav from "./BottomNav";
 import PullToRefresh from "./PullToRefresh";
-import { Wheat } from "lucide-react";
 import { usePathname } from "next/navigation";
 import styles from "./AppFrame.module.css";
+import FarmLogo from "./FarmLogo";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const { state } = useAppStore();
@@ -20,8 +20,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       <div className="min-h-[100dvh] flex items-center justify-center"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)", background: "var(--farm-bg)", color: "var(--farm-text)" }}>
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center">
-            <Wheat className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 rounded-2xl overflow-hidden bg-white flex items-center justify-center">
+            <FarmLogo size={48} className="h-full w-full object-cover" />
           </div>
           <div className="flex gap-1">
             {[0, 1, 2].map((i) => (

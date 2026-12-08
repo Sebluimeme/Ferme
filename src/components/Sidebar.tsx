@@ -28,6 +28,7 @@ import {
   Thermometer,
   X,
 } from "lucide-react";
+import FarmLogo from "./FarmLogo";
 
 const sections = [
   {
@@ -143,7 +144,7 @@ export default function Sidebar() {
   return <>
     {state.sidebarOpen && <div className={styles.backdrop} onClick={closeSidebar} aria-hidden="true" />}
     <aside id="farm-navigation" ref={menuRef} data-modal-root={state.sidebarOpen ? "true" : undefined} className={`${styles.sidebar} ${state.sidebarOpen ? styles.sidebarOpen : ""}`} aria-label="Menu de la ferme">
-      <div className={styles.sidebarHeader}><span className={styles.brand}><Wheat aria-hidden="true" /><span>La Ferme</span></span><button type="button" className={`${styles.iconButton} ${styles.mobileControl}`} onClick={closeSidebar} aria-label="Fermer le menu"><X aria-hidden="true" /></button></div>
+      <div className={styles.sidebarHeader}><span className={styles.brand}><FarmLogo size={28} className={styles.brandLogo} /><span>La Ferme</span></span><button type="button" className={`${styles.iconButton} ${styles.mobileControl}`} onClick={closeSidebar} aria-label="Fermer le menu"><X aria-hidden="true" /></button></div>
       <nav className={styles.sidebarNav} aria-label="Toutes les rubriques">
         {sections.map(section => <section key={section.title} className={styles.sidebarSection}>
           <h2 className={styles.sidebarTitle}>{section.title}</h2>

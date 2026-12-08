@@ -23,4 +23,9 @@ await sharp(logoBuffer)
   .png()
   .toFile('public/apple-touch-icon.png');
 
-console.log('✅ Icons generated: icon-192.png, icon-512.png, apple-touch-icon.png');
+await sharp(logoBuffer)
+  .resize(32, 32)
+  .png()
+  .toFile('public/favicon.png');
+
+console.log('✅ Icons generated: icon-192.png, icon-512.png, apple-touch-icon.png, favicon.png');

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { login } from "@/lib/auth-service";
-import { Wheat } from "lucide-react";
+import FarmLogo from "./FarmLogo";
 
 export default function LoginPage() {
   const [email, setEmail]       = useState("");
@@ -31,8 +31,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center mb-4">
-            <Wheat className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 rounded-2xl overflow-hidden bg-white flex items-center justify-center mb-4">
+            <FarmLogo size={48} className="h-full w-full object-cover" />
           </div>
           <h1 className="text-[20px] font-semibold text-white tracking-[-0.3px]">La Ferme Tabouche</h1>
           <p className="text-[13px] text-stone-500 mt-1">Connectez-vous pour accéder à l'application</p>
