@@ -1,0 +1,27 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(24px, var(--sat)) max(16px, var(--sar)) max(24px, var(--sab)) max(16px, var(--sal));
+  background: var(--farm-bg);
+  color: var(--farm-text);
+}
+.content { width: min(100%, 440px); }
+.identity { margin-bottom: var(--farm-space-6); }
+.logo { width: 56px; height: 56px; border-radius: var(--farm-radius-control); object-fit: cover; }
+.eyebrow { margin: var(--farm-space-5) 0 var(--farm-space-1); color: var(--farm-accent); font-size: 14px; font-weight: 700; }
+.identity h1 { margin: 0; font-size: clamp(28px, 7vw, 36px); line-height: 1.12; letter-spacing: -.03em; font-weight: 720; }
+.intro { margin: var(--farm-space-3) 0 0; max-width: 34ch; color: var(--farm-muted); font-size: 16px; line-height: 1.5; }
+.form { display: grid; gap: var(--farm-space-5); padding: var(--farm-space-6); background: var(--farm-surface); border: 1px solid var(--farm-divider); border-radius: var(--farm-radius-card); }
+.form h2 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; }
+.field { display: grid; gap: var(--farm-space-2); }
+.field label { font-size: 15px; font-weight: 600; }
+.field input { width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--farm-border); border-radius: var(--farm-radius-control); background: var(--farm-input); color: var(--farm-text); font: inherit; font-size: 16px; }
+.field input:focus-visible, .submit:focus-visible { outline: 3px solid var(--farm-accent); outline-offset: 3px; }
+.submit { min-height: 56px; width: 100%; padding: 12px 20px; border: 0; border-radius: 999px; background: var(--farm-accent); color: var(--farm-on-accent); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.submit:hover:not(:disabled) { filter: brightness(.92); }
+.submit:active:not(:disabled) { transform: scale(.99); }
+.submit:disabled { opacity: .7; cursor: wait; }
+.error { margin: 0; padding: var(--farm-space-3); border-radius: var(--farm-radius-control); background: var(--farm-danger-bg); color: var(--farm-danger); font-size: 15px; line-height: 1.45; }
+@media (min-width: 720px) { .identity { margin-bottom: 32px; } }
+@media (prefers-reduced-motion: reduce) { .submit:active:not(:disabled) { transform: none; } }

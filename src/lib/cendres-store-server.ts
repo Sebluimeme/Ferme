@@ -1,5 +1,6 @@
 import { CENDRES_PATH, normalizeCendres, type CendresReminder } from "./cendres.ts";
 import type { CendresServerStore } from "./cendres-mail.ts";
+import type { HeatingAlertStore } from "./chauffage-alert-mail";
 
 type ServerEnv = Record<string, string | undefined>;
 
@@ -17,6 +18,17 @@ async function firebaseIdToken(env: ServerEnv, fetchImpl: typeof fetch): Promise
   const body = await response.json() as { idToken?: string };
   if (!body.idToken) throw new Error("Authentification Firebase sans jeton.");
   return body.idToken;
+}
+
+export function createRestHeatingAlertStore(env: ServerEnv = process.env, fetchImpl: typeof fetch = fetch): HeatingAlertStore {
+  const baseUrl = env.NEXT_PUBLIC_FIREBASE_DATABASE_URL?.trim().replace(/\/$/, "");
+  if (!baseUrl) throw new Error("URL Firebase serveur absente.");
+  let tokenPromise: Promise<string> | null = null;
+  const url = async (path: string) => { tokenPromise ??= firebaseIdToken(env, fetchImpl); const u = new URL(`${baseUrl}/${path}.json`); u.searchParams.set("auth", await tokenPromise); return u; };
+  return {
+    async read(path) { const response = await fetchImpl(await url(path), { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }); if (!response.ok) throw new Error(`Lecture chauffage impossible (HTTP ${response.status}).`); return { value: await response.json(), version: response.headers.get("etag") ?? "*" }; },
+    async write(path, value, version) { const response = await fetchImpl(await url(path), { method: "PUT", headers: { "if-match": version, "content-type": "application/json" }, body: JSON.stringify(value) }); if (response.status === 412) return false; if (!response.ok) throw new Error(`Écriture chauffage impossible (HTTP ${response.status}).`); return true; },
+  };
 }
 
 /**

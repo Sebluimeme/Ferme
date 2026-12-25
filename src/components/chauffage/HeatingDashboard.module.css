@@ -78,6 +78,27 @@
   .singleEquipment .equipment { grid-template-columns: 144px minmax(0, 1fr); column-gap: 32px; }
   .fuelControl { max-width: 420px; margin-left: auto; margin-right: auto; }
 }
+@media (min-width: 760px) {
+  .page { max-width: 1040px; }
+  .buildings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .buildings::before { left: 0; right: 0; top: 62px; bottom: auto; width: auto; height: 2px; border: 0; border-top: 2px dashed var(--farm-border); }
+  .confirmedNetwork::before { border-top-style: solid; }
+  .building, .building + .building { min-width: 0; padding: 0; }
+  .building + .building::before { display: none; }
+  .buildingHeader, .building + .building .buildingHeader { margin: 0 0 18px; }
+  .buildingHeader { position: relative; z-index: 2; justify-content: center; }
+  .buildingHeader h2 { font-size: 18px; }
+  .equipmentPair, .singleEquipment { grid-template-columns: 1fr; gap: 12px; }
+  .equipmentVisual, .equipmentDrawing, .visualReading { height: 142px; }
+  .equipmentVisual { max-width: 116px; margin-inline: auto; }
+  .equipmentTitle { font-size: 15px; }
+  .equipmentSubtitle, .readingMeta { font-size: 12px; }
+  .singleEquipment .equipment { display: flex; padding: 0; text-align: center; }
+  .singleEquipment .equipmentTitle, .singleEquipment .equipmentSubtitle, .singleEquipment .readingMeta, .singleEquipment .chartLink { margin-top: 4px; text-align: center; align-items: center; }
+  .localPipes { top: -4px; height: 142px; }
+  .fuelControl { margin-top: 12px; }
+  .diagramNote { margin-top: 22px; }
+}
 @media (min-width: 1024px) {
   .page { padding-bottom: 0; }
   .actions { position: static; width: 240px; padding: 0; border: 0; margin-top: 24px; background: transparent; }
@@ -85,4 +106,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .equipment { transition: none; } }
 
-.extraPanel { margin-top: 16px; min-width: 0; }
+.extraPanel { display: grid; gap: 16px; margin-top: 16px; min-width: 0; }

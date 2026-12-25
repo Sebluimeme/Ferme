@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/reproduction/notify", "schedule": "0 6 * * *" },
-    { "path": "/api/chauffage/cendres/notify", "schedule": "0 21 * * *" }
+    { "path": "/api/chauffage/cendres/notify", "schedule": "0 21 * * *" },
+    { "path": "/api/chauffage/temperature/notify", "schedule": "0 21 * * *" }
   ]
 }

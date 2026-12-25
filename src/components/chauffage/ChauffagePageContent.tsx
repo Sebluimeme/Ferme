@@ -10,6 +10,9 @@ import HeatingControlPanel from "./HeatingControlPanel";
 import { useHeatingControl } from "@/hooks/useHeatingControl";
 import CendresPanel from "./CendresPanel";
 import { useCendres } from "@/hooks/useCendres";
+import HeatingAlertPanel from "./HeatingAlertPanel";
+import { useHeatingAlerts } from "@/hooks/useHeatingAlerts";
+import RoomThermostatPanel from "./RoomThermostatPanel";
 
 export default function ChauffagePageContent() {
   const { status, loading, error, refreshing, refresh, offline } = useChauffage();
@@ -18,14 +21,15 @@ export default function ChauffagePageContent() {
   const history = useHeatingHistory(selected, range);
   const control = useHeatingControl();
   const cendres = useCendres();
-  const metrics = { ...status.measurements, fuelSetpoint: status.fuel.setpoint, servo: status.diagnostics.servo };
+  const alerts = useHeatingAlerts();
+  const metrics = { ...status.measurements, fuelSetpoint: status.fuel.setpoint, servo: status.diagnostics.servo, roomD: status.roomD.temperature };
   function select(key: HeatingHistoryKey) {
     const end = Date.now();
     setRange({ start: end - 86_400_000, end });
     setSelected(key);
   }
   return <>
-    <HeatingDashboard status={status} loading={loading} error={error} refreshing={refreshing} offline={offline} onRefresh={refresh} onSelectMetric={select} controlPanel={<HeatingControlPanel status={control.status} loading={control.loading} offline={control.offline} busy={control.busy} error={control.error} result={control.result} onSave={control.save} />} extraPanel={<CendresPanel state={cendres.state} loading={cendres.loading} loadError={cendres.loadError} offline={cendres.offline} busy={cendres.busy} emailEnabled={process.env.NEXT_PUBLIC_CENDRES_EMAIL_ENABLED === "true"} onClean={cendres.recordCleaning} onRemove={cendres.removeCleaning} onSaveReminder={cendres.saveReminder} onCancelReminder={cendres.cancelReminder} />} />
+    <HeatingDashboard status={status} loading={loading} error={error} refreshing={refreshing} offline={offline} onRefresh={refresh} onSelectMetric={select} controlPanel={<HeatingControlPanel status={control.status} loading={control.loading} offline={control.offline} busy={control.busy} error={control.error} result={control.result} onSave={control.save} />} extraPanel={<><RoomThermostatPanel room={status.roomD} connected={status.connected && status.relayFreshness === "fresh" && !offline} loading={loading} onShowHistory={() => select("roomD")} /><CendresPanel state={cendres.state} loading={cendres.loading} loadError={cendres.loadError} offline={cendres.offline} busy={cendres.busy} emailEnabled={process.env.NEXT_PUBLIC_CENDRES_EMAIL_ENABLED === "true"} onClean={cendres.recordCleaning} onRemove={cendres.removeCleaning} onSaveReminder={cendres.saveReminder} onCancelReminder={cendres.cancelReminder} /><HeatingAlertPanel settings={alerts.settings} loading={alerts.loading} busy={alerts.busy} error={alerts.error} offline={alerts.offline} onSave={alerts.save} /></>} />
     {selected && <HeatingHistoryPanel metricKey={selected} metric={metrics[selected]} points={history.points} loading={history.loading} error={history.error} offline={offline} range={range} onRangeChange={setRange} onClose={() => setSelected(null)} />}
   </>;
 }

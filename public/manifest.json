@@ -2,6 +2,7 @@
   "name": "La Ferme Tabouche",
   "short_name": "La Ferme",
   "description": "Gestion de ferme — Cheptel, coûts, véhicules, fourrage",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
