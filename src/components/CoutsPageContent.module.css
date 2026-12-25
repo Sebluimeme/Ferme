@@ -42,6 +42,8 @@
 .purchaseAction button { max-width: 880px; margin: 0 auto; display: flex; }
 .actions { display: flex; flex-direction: column; gap: 12px; }
 .actions > button { justify-content: flex-start; }
+.startChoices { display: grid; gap: 20px; padding-top: 12px; }
+.startChoices p { margin: 8px 0 0; color: var(--farm-muted); font-size: 15px; }
 .actionLink { display: flex; gap: 10px; justify-content: space-between; align-items: center; color: var(--farm-accent); font-size: 17px; font-weight: 500; text-decoration: none; min-height: 48px; padding: 12px 16px; border-radius: 14px; background: var(--farm-input); margin: 12px 0; }
 .actionLink svg { width: 21px; height: 21px; flex: none; }
 .debtAmount { font-size: 28px; font-weight: 700; margin: 8px 0 20px; font-variant-numeric: tabular-nums; }

@@ -12,6 +12,7 @@ Permettre des saisies rapides sur le terrain et rendre immédiatement lisibles l
 - Connexion : identifier les deux champs sans dépendre de leur contenu ; conserver l’adresse saisie après une erreur ; afficher le résultat réel de la tentative.
 - Écrans métier : une saisie enregistrée doit être vérifiable à la réouverture. Si le réseau ou la synchronisation échoue, l’état affiché doit correspondre à la conservation effective des données.
 - Dépenses : photographier plusieurs pages ou joindre un PDF, relire les valeurs proposées, choisir le type de justificatif et répartir le total entre les productions. Le document et le brouillon restent sur l’appareil jusqu’à l’enregistrement confirmé. Un état des sommes ou une dépense similaire demande une vérification explicite du double comptage.
+- À l’ajout d’une dépense, choisir « Scanner un document » ou « Saisir manuellement ». Le premier chemin place la photo et le PDF avant les champs ; le second place les champs avant le justificatif facultatif. Les deux utilisent la même validation et la même sauvegarde.
 
 ## Choix visuels constatés
 

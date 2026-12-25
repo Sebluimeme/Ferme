@@ -37,6 +37,9 @@
 .details[open] summary svg { transform: rotate(90deg); }
 .detailsBody { padding: 0 0 20px; }
 .attachment { margin-top: 18px; }
+.attachmentFirst { margin-top: 0; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--farm-border); }
+.attachmentHeading { margin: 0 0 12px; color: var(--farm-text); font-size: 19px; line-height: 1.3; font-weight: 700; }
+.scanIntro { margin: 0 0 16px; color: var(--farm-muted); font-size: 15px; }
 .scanActions { display: grid; gap: 8px; }
 .readAction { margin-top: 12px; }
 .scanResult { margin-top: 12px; padding: 16px; border: 1px solid var(--farm-border); border-radius: 14px; }
