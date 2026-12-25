@@ -41,9 +41,7 @@
 .stepper { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 10px; }
 .stepper > button { width: 52px; height: 56px; padding: 10px; }
 .temperatureInput { position: relative; min-width: 0; }
-.stepper .temperatureInput input { min-height: 64px; padding: 10px 38px 10px 12px; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
-.temperatureInput input::-webkit-inner-spin-button, .temperatureInput input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.temperatureInput > span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--farm-muted); font-size: 20px; pointer-events: none; }
+.stepper .temperatureInput select { min-height: 64px; padding: 10px 12px; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; width: 100%; }
 .inputHint { margin: 9px 0 0; color: var(--farm-muted); font-size: 14px; line-height: 1.5; }
 .automaticExplanation { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 14px; background: var(--farm-input); }
 .automaticExplanation > svg { width: 21px; height: 21px; flex: none; color: var(--farm-accent); margin-top: 1px; }

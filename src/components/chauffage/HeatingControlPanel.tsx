@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, CircleAlert, Clock3, Minus, Plus, Send, Settings, Thermometer, Wifi, WifiOff } from "lucide-react";
 import { Button, Field, Notice, Sheet } from "@/components/ui/FarmUI";
+import TemperatureSelect from "./TemperatureSelect";
 import { HEATING_DEFAULT_MINIMUM_D, HEATING_FUEL_MINIMUM, HEATING_MANUAL_MAXIMUM, HEATING_RELEASE_D, heatingControlReason, heatingDisplayedTarget, heatingSettingsFromDraft, type HeatingControlSettings, type HeatingControlStatus } from "@/lib/heating-control";
 import styles from "./HeatingControlPanel.module.css";
 
@@ -100,7 +101,7 @@ function TemperatureInput({ id, value, onChange, min, max, disabled, label, hint
   return <Field label={label} htmlFor={id} error={!valid ? `Choisis un nombre entier entre ${min} et ${max} °C.` : undefined}>
     <div className={styles.stepper}>
       <Button aria-label={`Diminuer ${label.toLocaleLowerCase("fr-FR")} de 1 degré`} onClick={() => step(-1)} disabled={disabled || (valid && number <= min)}><Minus aria-hidden="true" /></Button>
-      <div className={styles.temperatureInput}><input id={id} type="number" inputMode="numeric" min={min} max={max} step="1" value={value} onChange={event => onChange(event.target.value)} disabled={disabled} aria-invalid={!valid || undefined} aria-describedby={`${id}-hint`} /><span aria-hidden="true">°C</span></div>
+      <div className={styles.temperatureInput}><TemperatureSelect id={id} value={value} onChange={onChange} min={min} max={max} disabled={disabled} invalid={!valid} describedBy={`${id}-hint`} /></div>
       <Button aria-label={`Augmenter ${label.toLocaleLowerCase("fr-FR")} de 1 degré`} onClick={() => step(1)} disabled={disabled || (valid && number >= max)}><Plus aria-hidden="true" /></Button>
     </div>
     <p id={`${id}-hint`} className={styles.inputHint}>{hint}</p>

@@ -19,7 +19,7 @@
 .choices button { min-height: 44px; }
 .hint { margin: 0; color: var(--farm-muted); font-size: 13px; line-height: 1.4; }
 .inputRow { display: flex; align-items: center; gap: 8px; }
-.inputRow input, .limits input { width: 90px; min-height: 44px; padding: 8px; border: 1px solid var(--farm-border); border-radius: 9px; background: var(--farm-surface); color: var(--farm-text); font: inherit; font-size: 16px; }
+.sheetBody .inputRow select, .sheetBody .limits select { width: 112px; min-height: 44px; padding: 8px; border: 1px solid var(--farm-border); border-radius: 9px; background: var(--farm-surface); color: var(--farm-text); font: inherit; font-size: 16px; }
 .inputRow button { margin-left: auto; }
 .protection { padding-top: 16px; border-top: 1px solid var(--farm-divider); }
 .toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }

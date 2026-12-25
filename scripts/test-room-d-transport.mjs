@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { readRoomDValue, roomDDatabaseUrl, waitRoomDReceipt } from "../src/lib/room-d-control-transport.ts";
+import { normalizeRoomDStatus } from "../src/lib/room-d-control.ts";
+
+const now = Date.now();
+const data = { available: true, updatedAt: now, revision: 8, hvac: "heat", preset: "custom", target: 12, protection: { enabled: true, stop: 61, resume: 63, latched: false } };
+const url = roomDDatabaseUrl("https://example.firebaseio.com/", "status", "test-token");
+assert.equal(url.origin, "https://example.firebaseio.com");
+assert.equal(url.pathname, "/chauffage-ha/room-d-control/status.json");
+assert.equal(url.searchParams.get("auth"), "test-token");
+let calls = 0;
+const read = async (_url, init) => { calls++; assert.equal(init.cache, "no-store"); return { ok: true, json: async () => data }; };
+const live = await readRoomDValue("https://example.firebaseio.com", "status", "test-token", undefined, read);
+assert.equal(calls, 1);
+assert.equal(normalizeRoomDStatus(live, now).available, true);
+assert.equal(normalizeRoomDStatus({ ...live, updatedAt: now - 61_000 }, now).available, false);
+await assert.rejects(() => readRoomDValue("https://example.firebaseio.com", "status", "test-token", undefined, async () => ({ ok: false, status: 401 })), /HTTP 401/);
+const controller = new AbortController();
+const responses = [{ status: "pending" }, { status: "accepted" }];
+let reads = 0;
+const receipt = await waitRoomDReceipt("https://example.firebaseio.com", "request-id", "test-token", controller.signal, async () => ({ ok: true, json: async () => { reads++; return responses.shift(); } }), async () => {});
+assert.equal(receipt.status, "accepted");
+assert.equal(reads, 2);
+await assert.rejects(() => waitRoomDReceipt("https://example.firebaseio.com", "request-id", "test-token", controller.signal, async () => ({ ok: true, json: async () => ({ status: "rejected", message: "refusé" }) })), /refusé/);
+controller.abort();
+await assert.rejects(() => waitRoomDReceipt("https://example.firebaseio.com", "request-id", "test-token", controller.signal), /confirmation/);
+console.log("Room D direct transport tests passed");

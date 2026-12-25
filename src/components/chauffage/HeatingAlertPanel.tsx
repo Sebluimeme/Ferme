@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { BellRing, Minus, Plus } from "lucide-react";
+import TemperatureSelect from "./TemperatureSelect";
 import { Button, Field, Notice, farmStyles } from "@/components/ui/FarmUI";
 import type { HeatingAlertState } from "@/lib/chauffage-alerts";
 import styles from "./HeatingAlertPanel.module.css";
@@ -27,8 +28,8 @@ export default function HeatingAlertPanel({ settings, loading, busy, error, offl
     {loading ? <p className={styles.muted}>Chargement des réglages…</p> : <>
       <label className={styles.switch}><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span>Activer les alertes par e-mail</span></label>
       <div className={styles.grid}>
-        <Field label="Seuil chaudière bois (°C)" htmlFor={`${id}-boiler`} hint="Pas de 1 °C, entre 0 et 110 °C."><div className={styles.stepper}><button type="button" className={styles.stepButton} aria-label="Diminuer le seuil chaudière bois" onClick={() => adjust(setWoodBoiler, woodBoiler, -1)}><Minus size={20} aria-hidden="true" /></button><input id={`${id}-boiler`} type="number" inputMode="numeric" min="0" max="110" step="1" value={woodBoiler} onChange={e => setWoodBoiler(e.target.value)} /><button type="button" className={styles.stepButton} aria-label="Augmenter le seuil chaudière bois" onClick={() => adjust(setWoodBoiler, woodBoiler, 1)}><Plus size={20} aria-hidden="true" /></button></div></Field>
-        <Field label="Seuil ballon A (°C)" htmlFor={`${id}-tank`} hint="Pas de 1 °C, entre 0 et 110 °C."><div className={styles.stepper}><button type="button" className={styles.stepButton} aria-label="Diminuer le seuil ballon A" onClick={() => adjust(setTankA, tankA, -1)}><Minus size={20} aria-hidden="true" /></button><input id={`${id}-tank`} type="number" inputMode="numeric" min="0" max="110" step="1" value={tankA} onChange={e => setTankA(e.target.value)} /><button type="button" className={styles.stepButton} aria-label="Augmenter le seuil ballon A" onClick={() => adjust(setTankA, tankA, 1)}><Plus size={20} aria-hidden="true" /></button></div></Field>
+        <Field label="Seuil chaudière bois (°C)" htmlFor={`${id}-boiler`} hint="Pas de 1 °C, entre 0 et 110 °C."><div className={styles.stepper}><button type="button" className={styles.stepButton} aria-label="Diminuer le seuil chaudière bois" onClick={() => adjust(setWoodBoiler, woodBoiler, -1)}><Minus size={20} aria-hidden="true" /></button><TemperatureSelect id={`${id}-boiler`} min={0} max={110} allowEmpty value={woodBoiler} onChange={setWoodBoiler} /><button type="button" className={styles.stepButton} aria-label="Augmenter le seuil chaudière bois" onClick={() => adjust(setWoodBoiler, woodBoiler, 1)}><Plus size={20} aria-hidden="true" /></button></div></Field>
+        <Field label="Seuil ballon A (°C)" htmlFor={`${id}-tank`} hint="Pas de 1 °C, entre 0 et 110 °C."><div className={styles.stepper}><button type="button" className={styles.stepButton} aria-label="Diminuer le seuil ballon A" onClick={() => adjust(setTankA, tankA, -1)}><Minus size={20} aria-hidden="true" /></button><TemperatureSelect id={`${id}-tank`} min={0} max={110} allowEmpty value={tankA} onChange={setTankA} /><button type="button" className={styles.stepButton} aria-label="Augmenter le seuil ballon A" onClick={() => adjust(setTankA, tankA, 1)}><Plus size={20} aria-hidden="true" /></button></div></Field>
       </div>
       {(error || saveError) && <Notice tone="error">{error || saveError}</Notice>}{done && <Notice tone="success">Réglages enregistrés.</Notice>}
       <Button variant="secondary" fullWidth disabled={offline || busy} busy={busy} onClick={() => { void save(); }}>Enregistrer les alertes</Button>
