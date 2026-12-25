@@ -1,88 +1,59 @@
-.page { width: 100%; max-width: 760px; padding-bottom: 84px; color: var(--farm-text); }
-.header { margin-bottom: 16px; }
-.header h1 { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 750; letter-spacing: -.8px; }
-.header p { margin: 7px 0 0; color: var(--farm-muted); font-size: 17px; }
-.connection { display: flex; flex-direction: column; gap: 5px; margin-bottom: 20px; }
-.connectionStatus { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
-.connectionStatus svg { width: 18px; height: 18px; flex: none; }
+.page { width: 100%; max-width: 760px; padding-bottom: 24px; color: var(--farm-text); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.header h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 750; }
+.headerActions { display: flex; align-items: center; gap: 8px; }
+.connectionStatus { display: inline-flex; align-items: center; gap: 6px; color: var(--farm-muted); font-size: 13px; font-weight: 600; }
+.connectionStatus svg { width: 16px; height: 16px; flex: none; }
 .connected { color: var(--farm-accent); }
-.checked { color: var(--farm-muted); font-size: 14px; }
-.checked time { white-space: nowrap; }
-.notice { margin-bottom: 16px; }
-.page .installation { padding: 18px 14px 16px; }
-.diagramHint { display: flex; align-items: flex-start; gap: 8px; margin: 0 2px 24px; color: var(--farm-muted); font-size: 14px; line-height: 1.5; }
-.diagramHint svg { width: 19px; height: 19px; flex: none; margin-top: 1px; }
+.warning { color: var(--farm-warning); }
+.refresh { width: 44px; min-width: 44px; height: 44px; padding: 0; }
+.refresh svg { width: 18px; height: 18px; }
+.notice { margin-bottom: 12px; }
+.page .installation { padding: 14px; }
 .buildings { position: relative; }
-.buildings::before { content: ""; position: absolute; left: 15px; top: 25px; bottom: 20px; width: 0; border-left: 2px dashed var(--farm-border); }
+.buildings::before { content: ""; position: absolute; left: 15px; top: 20px; bottom: 20px; border-left: 2px dashed var(--farm-border); }
 .confirmedNetwork::before { border-left-style: solid; }
-.building { position: relative; padding: 0 0 24px 30px; }
-.building + .building { padding-top: 24px; }
+.building { position: relative; padding: 0 0 18px 30px; }
+.building + .building { padding-top: 18px; }
 .building + .building::before { content: ""; position: absolute; left: 30px; top: 0; right: 0; border-top: 1px solid var(--farm-divider); }
 .building:last-child { padding-bottom: 0; }
-.buildingHeader { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 0 12px -30px; }
-.buildingHeader h2 { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: -.3px; }
-.buildingBadge { display: flex; align-items: center; justify-content: center; width: 32px; height: 38px; flex: none; border: 1px solid var(--farm-border); background: var(--farm-surface); border-radius: 10px; color: var(--farm-text); font-size: 20px; line-height: 1; font-weight: 700; }
-.equipmentPair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.buildingHeader { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0 0 6px -30px; }
+.buildingHeader h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 700; }
+.buildingBadge { display: grid; place-items: center; width: 30px; height: 34px; flex: none; border: 1px solid var(--farm-border); background: var(--farm-surface); border-radius: 9px; font-size: 18px; font-weight: 700; }
+.buildingAge { margin-left: auto; color: var(--farm-muted); font-size: 12px; text-align: right; white-space: nowrap; }
+.buildingAgeOld { color: var(--farm-warning); }
+.equipmentPair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
 .singleEquipment { grid-template-columns: minmax(0, 1fr); }
-.equipment { --equipment-color: var(--farm-accent); --equipment-background: var(--farm-soft); position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; padding: 0 0 5px; border: 0; border-radius: 14px; background: transparent; color: var(--farm-text); font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 140ms; }
+.equipmentSlot { position: relative; min-width: 0; }
+.equipment { --equipment-color: var(--farm-accent); --equipment-background: var(--farm-soft); position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; min-height: 44px; padding: 0 0 5px; border: 0; border-radius: 12px; background: transparent; color: var(--farm-text); font: inherit; text-align: center; cursor: pointer; }
 .equipment:hover, .equipment:active { background: var(--farm-input); }
+.equipment:focus-visible { outline: 3px solid var(--farm-accent); outline-offset: 2px; }
 .equipmentWarning { --equipment-color: var(--farm-warning); --equipment-background: var(--farm-warning-bg); }
 .equipmentEmpty { --equipment-color: var(--farm-muted); --equipment-background: var(--farm-input); }
-.equipmentVisual { position: relative; display: block; width: 100%; max-width: 144px; height: 180px; flex: none; }
-.equipmentDrawing { display: block; width: 100%; height: 180px; overflow: visible; }
+.equipmentVisual { position: relative; display: block; width: 100%; max-width: 112px; height: 140px; flex: none; }
+.equipmentDrawing { display: block; width: 100%; height: 140px; overflow: visible; }
 .tankBody, .boilerBody { fill: var(--equipment-background); stroke: var(--equipment-color); stroke-width: 1.8; }
 .tankTop { fill: var(--farm-surface); stroke: var(--equipment-color); stroke-width: 1.8; }
 .tankContour, .tankRing { fill: none; stroke: var(--equipment-color); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tankRing { opacity: .35; }
 .pipeStub { fill: none; stroke: var(--farm-border); stroke-width: 3; stroke-linecap: round; }
 .boilerPanel { fill: var(--farm-surface); stroke: var(--equipment-color); stroke-width: 1; }
-/* Shares the drawing's viewBox: values scale and stay centred with the equipment. */
-.visualReading { position: absolute; inset: 0; display: block; width: 100%; height: 180px; fill: var(--equipment-color); pointer-events: none; }
+.visualReading { position: absolute; inset: 0; display: block; width: 100%; height: 140px; fill: var(--equipment-color); pointer-events: none; }
 .value { font-weight: 750; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 .unit { font-size: 12px; font-weight: 550; }
-.boilerIcon { position: absolute; top: 43px; left: 0; right: 0; display: flex; justify-content: center; color: var(--equipment-color); }
-.boilerIcon svg { width: 22px; height: 22px; }
-.equipmentTitle { display: block; margin-top: 4px; font-size: 16px; font-weight: 650; line-height: 1.3; text-wrap: balance; }
-.equipmentSubtitle { display: block; margin-top: 4px; color: var(--farm-muted); font-size: 14px; line-height: 1.35; }
-.readingMeta { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 11px; color: var(--farm-muted); font-size: 13px; line-height: 1.35; }
-.readingState { display: flex; justify-content: center; align-items: flex-start; gap: 4px; font-weight: 550; }
-.readingState svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
-.readingMeta time { display: block; font-variant-numeric: tabular-nums; }
-.warning { color: var(--farm-warning); }
-.sourceUnavailable { font-size: 12px; }
-.chartLink { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: 4px; color: var(--farm-accent); font-size: 14px; font-weight: 600; }
-.chartLink svg { width: 16px; height: 16px; }
-.singleEquipment .equipment { display: grid; grid-template-columns: minmax(104px, 144px) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; align-items: start; text-align: left; column-gap: 10px; padding-right: 4px; }
-.singleEquipment .equipmentVisual { grid-row: 1 / 5; grid-column: 1; }
-.singleEquipment .equipmentTitle { grid-row: 1; grid-column: 2; margin-top: 18px; }
-.singleEquipment .equipmentSubtitle { grid-row: 2; grid-column: 2; }
-.singleEquipment .readingMeta { grid-row: 3; grid-column: 2; align-items: flex-start; }
-.singleEquipment .readingState { justify-content: flex-start; }
-.singleEquipment .chartLink { grid-row: 4; grid-column: 2; justify-content: flex-start; margin-top: 0; }
-.localPipes { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 180px; pointer-events: none; }
+.boilerIcon { position: absolute; top: 33px; left: 0; right: 0; display: flex; justify-content: center; color: var(--equipment-color); }
+.boilerIcon svg { width: 18px; height: 18px; }
+.equipmentTitle { display: block; font-size: 14px; font-weight: 650; line-height: 1.25; }
+.equipmentSubtitle, .equipmentState { display: block; margin-top: 2px; color: var(--farm-muted); font-size: 12px; line-height: 1.3; }
+.equipmentSettings { position: absolute; z-index: 2; top: 135px; right: 0; }
+.withSettings .equipment { padding-right: 35px; }
+.singleEquipment .equipment { display: grid; grid-template-columns: 112px minmax(0,1fr); align-items: center; column-gap: 12px; text-align: left; }
+.singleEquipment .equipmentVisual { grid-row: 1 / 4; }
+.singleEquipment .equipmentTitle { grid-column: 2; align-self: end; }
+.singleEquipment .equipmentSubtitle, .singleEquipment .equipmentState { grid-column: 2; }
+.localPipes { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 140px; pointer-events: none; }
 .localPipes path { fill: none; stroke: var(--farm-border); stroke-width: 3; vector-effect: non-scaling-stroke; }
-.fuelControl { margin-top: 16px; min-width: 0; }
-.diagramNote { margin: 18px 2px 0; padding-top: 14px; border-top: 1px solid var(--farm-divider); color: var(--farm-muted); font-size: 13px; line-height: 1.5; }
-.help { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 0; font-size: 14px; line-height: 1.5; color: var(--farm-muted); }
-.help svg { width: 18px; height: 18px; margin-top: 2px; flex: none; color: var(--farm-warning); }
-.actions { position: fixed; z-index: 35; left: 0; right: 0; bottom: calc(var(--farm-tabs-height) + var(--sab)); padding: 12px max(16px,var(--sar)) 12px max(16px,var(--sal)); background: var(--farm-bg); border-top: 1px solid var(--farm-divider); }
-.actions > button { max-width: 760px; margin: 0 auto; display: flex; }
-@media (min-width: 600px) {
-  .page .installation { padding: 24px 28px; }
-  .building { padding-left: 42px; }
-  .buildingHeader { margin-left: -42px; }
-  .building + .building::before { left: 42px; }
-  .equipmentPair { gap: 32px; }
-  .equipmentTitle { font-size: 18px; }
-  .readingMeta { font-size: 14px; }
-  .singleEquipment .equipment { grid-template-columns: 144px minmax(0, 1fr); column-gap: 32px; }
-  .fuelControl { max-width: 420px; margin-left: auto; margin-right: auto; }
-}
-@media (min-width: 1024px) {
-  .page { padding-bottom: 0; }
-  .actions { position: static; width: 240px; padding: 0; border: 0; margin-top: 24px; background: transparent; }
-  .connection { flex-direction: row; gap: 16px; align-items: center; }
-}
-@media (prefers-reduced-motion: reduce) { .equipment { transition: none; } }
-
-.extraPanel { display: grid; gap: 16px; margin-top: 16px; min-width: 0; }
+.diagramNote { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--farm-divider); color: var(--farm-muted); font-size: 12px; line-height: 1.4; }
+.extraPanel { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+@media (min-width: 600px) { .page .installation { padding: 20px 24px; } .equipmentPair { gap: 20px; } .equipmentVisual { max-width: 120px; } }
+@media (min-width: 1024px) { .page { padding-bottom: 0; } }

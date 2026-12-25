@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown, CircleAlert, Clock3, Minus, Plus, Send, SlidersHorizontal, Thermometer, Wifi, WifiOff } from "lucide-react";
-import { Button, Field, Notice, Sheet, farmStyles } from "@/components/ui/FarmUI";
+import { ChevronDown, CircleAlert, Clock3, Minus, Plus, Send, Settings, Thermometer, Wifi, WifiOff } from "lucide-react";
+import { Button, Field, Notice, Sheet } from "@/components/ui/FarmUI";
 import { HEATING_DEFAULT_MINIMUM_D, HEATING_FUEL_MINIMUM, HEATING_MANUAL_MAXIMUM, HEATING_RELEASE_D, heatingControlReason, heatingDisplayedTarget, heatingSettingsFromDraft, type HeatingControlSettings, type HeatingControlStatus } from "@/lib/heating-control";
 import styles from "./HeatingControlPanel.module.css";
 
@@ -183,20 +183,10 @@ function ControlSheet({ status, loading, offline, busy, error, onSave, onClose }
 }
 
 export default function HeatingControlPanel(props: HeatingControlPanelProps) {
-  const { status, loading, offline, busy, error, result } = props;
+  const { busy } = props;
   const [open, setOpen] = useState(false);
-  const known = status?.available;
   return <>
-    <section className={`${farmStyles.theme} ${styles.card}`} aria-label="Pilotage de la chaudière fioul">
-      <header className={styles.header}><h3>Pilotage fioul</h3>{known && <span className={styles.modeBadge}>{status.mode === "manual" ? "Manuel" : "Automatique"}</span>}</header>
-      <Availability status={status} loading={loading} offline={offline} />
-      {known && <Delivery status={status} offline={offline} />}
-      {known && status.mode === "automatic" && <p className={styles.muted}>Sonde de régulation : <b>haut du ballon D · {temperature(status.temperatureD)}</b>{offline || !status.fresh ? " (dernier relevé connu)" : ""}. Minimum : {temperature(status.minimumD)}. Corrections espacées de 30 min. Retour à 50 °C après confirmation de 60 °C.</p>}
-      <p className={styles.feedback}>Position mécanique non mesurée.</p>
-      {error && <Notice tone="error">{error}</Notice>}
-      {result && <p className={styles.result} role="status">Demande enregistrée dans Home Assistant.</p>}
-      <Button variant="primary" fullWidth disabled={busy} onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />{known && status.mode === "manual" ? "Choisir une consigne" : "Régler le fioul"}</Button>
-    </section>
+    <button type="button" className={styles.settingsTrigger} aria-label="Régler la chaudière fioul" title="Régler la chaudière fioul" disabled={busy} onClick={() => setOpen(true)}><Settings aria-hidden="true" /></button>
     {open && <ControlSheet {...props} onClose={() => setOpen(false)} />}
   </>;
 }

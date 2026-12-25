@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartNoAxesCombined, CircleAlert, Clock3, Droplet, Logs, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { Clock3, Droplet, Logs, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Card, Notice, farmStyles } from "@/components/ui/FarmUI";
 import { heatingReadingNeedsAttention, type ChauffageStatus, type HeatingMetric } from "@/lib/chauffage";
@@ -25,6 +25,7 @@ export interface HeatingDashboardProps {
   onSelectMetric?: (key: HeatingHistoryKey) => void;
   topology?: HeatingTopology;
   controlPanel?: ReactNode;
+  roomPanel?: ReactNode;
   /** Bloc supplémentaire sous l'installation (ex. nettoyage de la chaudière). */
   extraPanel?: ReactNode;
 }
@@ -67,21 +68,6 @@ function Reading({ metric, boiler }: { metric: HeatingMetric; boiler: boolean })
   </svg>;
 }
 
-function ReadingDate({ metric, setpoint = false, sourceInterrupted = false }: { metric: HeatingMetric; setpoint?: boolean; sourceInterrupted?: boolean }) {
-  const date = displayDate(metric.reportedAt);
-  const warning = needsAttention(metric);
-  const hasValue = metric.value !== null;
-  return <span className={`${styles.readingMeta} ${warning ? styles.warning : ""}`}>
-    <span className={styles.readingState}>
-      {warning ? <CircleAlert aria-hidden="true" /> : <Clock3 aria-hidden="true" />}
-      {!hasValue ? "Aucun relevé conservé" : setpoint ? metric.label : warning || sourceInterrupted || metric.isFallback || metric.availability !== "available" ? "Dernier relevé" : "Relevé récent"}
-    </span>
-    {hasValue && !setpoint && <span>{readingAge(metric)}</span>}
-    {date ? <time dateTime={date.iso} title={date.full}>{date.short}</time> : hasValue ? <span>Date inconnue</span> : <span>En attente du capteur</span>}
-    {hasValue && (metric.isFallback || metric.availability !== "available") && <span className={styles.sourceUnavailable}>Capteur indisponible</span>}
-  </span>;
-}
-
 function TankDrawing() {
   return <svg viewBox="0 0 144 180" className={styles.equipmentDrawing} aria-hidden="true" focusable="false">
     <path className={styles.pipeStub} d="M17 48H7M127 48H137M17 137H7M127 137H137" />
@@ -102,17 +88,17 @@ function BoilerDrawing({ fuel }: { fuel: boolean }) {
   </svg>;
 }
 
-function Equipment({ metricKey, title, subtitle, metric, kind = "tank", sourceInterrupted, onSelectMetric }: {
+function Equipment({ metricKey, title, subtitle, metric, kind = "tank", settings, onSelectMetric }: {
   metricKey: HeatingHistoryKey;
   title: string;
   subtitle: string;
   metric: HeatingMetric;
   kind?: "tank" | "wood" | "fuel";
-  sourceInterrupted: boolean;
+  settings?: ReactNode;
   onSelectMetric?: (key: HeatingHistoryKey) => void;
 }) {
   const warning = needsAttention(metric);
-  return <button type="button" className={`${styles.equipment} ${warning ? styles.equipmentWarning : ""} ${metric.value === null ? styles.equipmentEmpty : ""}`} onClick={() => onSelectMetric?.(metricKey)} aria-label={`Voir l’évolution : ${title}, ${metric.label}`}>
+  return <div className={`${styles.equipmentSlot} ${settings ? styles.withSettings : ""}`}><button type="button" className={`${styles.equipment} ${warning ? styles.equipmentWarning : ""} ${metric.value === null ? styles.equipmentEmpty : ""}`} onClick={() => onSelectMetric?.(metricKey)} aria-label={`Voir l’évolution : ${title}, ${metric.label}`}>
     <span className={styles.equipmentVisual}>
       {kind === "tank" ? <TankDrawing /> : <BoilerDrawing fuel={kind === "fuel"} />}
       {kind !== "tank" && <span className={styles.boilerIcon}>{kind === "fuel" ? <Droplet aria-hidden="true" /> : <Logs aria-hidden="true" />}</span>}
@@ -120,52 +106,47 @@ function Equipment({ metricKey, title, subtitle, metric, kind = "tank", sourceIn
     </span>
     <span className={styles.equipmentTitle}>{title}</span>
     {subtitle && <span className={styles.equipmentSubtitle}>{subtitle}</span>}
-    <ReadingDate metric={metric} setpoint={kind === "fuel"} sourceInterrupted={sourceInterrupted} />
-    <span className={styles.chartLink}><ChartNoAxesCombined aria-hidden="true" />Historique</span>
-  </button>;
+    {(metric.value === null || warning || metric.isFallback || metric.availability !== "available") && <span className={styles.equipmentState}>{metric.value === null ? "Mesure indisponible" : kind === "fuel" ? "Dernière consigne connue" : "Dernier relevé connu"}</span>}
+  </button>{settings && <div className={styles.equipmentSettings}>{settings}</div>}</div>;
 }
 
 function LocalPipes() {
   return <svg className={styles.localPipes} viewBox="0 0 100 180" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M28 48H72M28 137H72" /></svg>;
 }
 
-function Installation({ status, topology, sourceInterrupted, onSelectMetric, controlPanel }: { status: ChauffageStatus; topology: HeatingTopology; sourceInterrupted: boolean; onSelectMetric?: (key: HeatingHistoryKey) => void; controlPanel?: ReactNode }) {
+function Installation({ status, topology, sourceInterrupted, onSelectMetric, controlPanel, roomPanel }: { status: ChauffageStatus; topology: HeatingTopology; sourceInterrupted: boolean; onSelectMetric?: (key: HeatingHistoryKey) => void; controlPanel?: ReactNode; roomPanel?: ReactNode }) {
   return <Card className={styles.installation} role="region" aria-label="Vue de l’installation de chauffage">
-    <p className={styles.diagramHint}><ChartNoAxesCombined aria-hidden="true" />Touche un ballon ou une chaudière pour ouvrir son graphique.</p>
     <div className={`${styles.buildings} ${topology.confirmed ? styles.confirmedNetwork : ""}`}>
-      {(["A", "B", "D"] as const).map((id) => <section className={styles.building} key={id} aria-labelledby={`building-heading-${id}`}>
-        <header className={styles.buildingHeader}><span className={styles.buildingBadge} aria-hidden="true">{id}</span><h2 id={`building-heading-${id}`}>Bâtiment {id}</h2></header>
+      {(["A", "B", "D"] as const).map((id) => {
+        const tank = status.measurements[`tank${id}`];
+        const date = displayDate(tank.reportedAt);
+        const old = sourceInterrupted || tank.freshness !== "fresh" || tank.isFallback || tank.availability !== "available";
+        return <section className={styles.building} key={id} aria-labelledby={`building-heading-${id}`}>
+        <header className={styles.buildingHeader}><span className={styles.buildingBadge} aria-hidden="true">{id}</span><h2 id={`building-heading-${id}`}>Bâtiment {id}</h2><span className={`${styles.buildingAge} ${old ? styles.buildingAgeOld : ""}`}>{date ? <time dateTime={date.iso} title={date.full}>{readingAge(tank)}</time> : "En attente"}</span></header>
         <div className={`${styles.equipmentPair} ${id === "A" ? styles.singleEquipment : ""}`}>
           {id !== "A" && <LocalPipes />}
-          <Equipment metricKey={`tank${id}`} title={id === "D" ? "Haut du ballon" : "Ballon d’eau chaude"} subtitle={id === "A" ? "Température du ballon" : "2 000 litres"} metric={status.measurements[`tank${id}`]} sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} />
-          {id === "B" && <Equipment metricKey="fuelSetpoint" title="Chaudière fioul" subtitle="" metric={status.fuel.setpoint} kind="fuel" sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} />}
-          {id === "D" && <Equipment metricKey="woodBoiler" title="Chaudière bois" subtitle="Température mesurée" metric={status.measurements.woodBoiler} kind="wood" sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} />}
+          <Equipment metricKey={`tank${id}`} title={id === "D" ? "Haut du ballon" : "Ballon d’eau chaude"} subtitle={id === "A" ? "Température du ballon" : "2 000 litres"} metric={tank} onSelectMetric={onSelectMetric} />
+          {id === "B" && <Equipment metricKey="fuelSetpoint" title="Chaudière fioul" subtitle="" metric={status.fuel.setpoint} kind="fuel" settings={controlPanel} onSelectMetric={onSelectMetric} />}
+          {id === "D" && <Equipment metricKey="woodBoiler" title="Chaudière bois" subtitle="Température mesurée" metric={status.measurements.woodBoiler} kind="wood" onSelectMetric={onSelectMetric} />}
         </div>
-        {id === "B" && <div className={styles.fuelControl}>{controlPanel}</div>}
-      </section>)}
+        {id === "D" && roomPanel}
+      </section>; })}
     </div>
     <p className={styles.diagramNote}>{topology.description || (topology.confirmed ? "Les ballons partagent le réseau de chauffage." : "Réseau partagé représenté en pointillés. Le tracé entre les bâtiments reste à confirmer.")}</p>
   </Card>;
 }
 
-export default function HeatingDashboard({ status, loading, error, refreshing, offline, onRefresh, onSelectMetric, topology = provisionalTopology, controlPanel, extraPanel }: HeatingDashboardProps) {
-  const checked = displayDate(status.checkedAt);
+export default function HeatingDashboard({ status, loading, error, refreshing, offline, onRefresh, onSelectMetric, topology = provisionalTopology, controlPanel, roomPanel, extraPanel }: HeatingDashboardProps) {
   const connected = status.connected && status.relayFreshness === "fresh" && !offline;
   const sourceInterrupted = !connected;
-  const connectionLabel = offline ? "Connexion interrompue" : !status.hasData ? "En attente des relevés" : !status.connected ? "Home Assistant ne répond pas" : status.relayFreshness !== "fresh" ? "Synchronisation en retard" : "Synchronisation active";
+  const connectionLabel = offline ? "Hors ligne" : !status.hasData ? "En attente" : !status.connected ? "Home Assistant indisponible" : status.relayFreshness !== "fresh" ? "En retard" : "À jour";
   const ConnectionIcon = offline || (status.hasData && !status.connected) ? WifiOff : connected ? Wifi : Clock3;
 
   return <div className={`${farmStyles.theme} ${styles.page}`}>
-    <header className={styles.header}><h1>Chauffage</h1><p>Toute l’installation, en un regard.</p></header>
-    <div className={styles.connection} aria-live="polite">
-      <span className={`${styles.connectionStatus} ${connected ? styles.connected : styles.warning}`}><ConnectionIcon aria-hidden="true" />{loading && !status.hasData ? "Chargement des relevés…" : connectionLabel}</span>
-      {checked && <span className={styles.checked}>Vérifié le <time dateTime={checked.iso} title={checked.full}>{checked.short}</time></span>}
-    </div>
+    <header className={styles.header}><h1>Chauffage</h1><div className={styles.headerActions}><span className={`${styles.connectionStatus} ${connected ? styles.connected : styles.warning}`} aria-live="polite"><ConnectionIcon aria-hidden="true" />{loading && !status.hasData ? "Chargement…" : connectionLabel}</span><Button variant="secondary" className={styles.refresh} busy={refreshing} disabled={loading} onClick={() => { void onRefresh(); }} aria-label="Actualiser les relevés de chauffage"><RefreshCw aria-hidden="true" /></Button></div></header>
     {error && !offline && <Notice tone="error" className={styles.notice}>L’actualisation a échoué. Les dernières valeurs connues restent affichées.</Notice>}
     {!loading && !status.hasData && !error && !offline && <Notice className={styles.notice}>Les températures apparaîtront dès les premiers relevés disponibles.</Notice>}
-    <Installation status={status} topology={topology} sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} controlPanel={controlPanel} />
+    <Installation status={status} topology={topology} sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} controlPanel={controlPanel} roomPanel={roomPanel} />
     {extraPanel && <div className={styles.extraPanel}>{extraPanel}</div>}
-    <p className={styles.help}><CircleAlert aria-hidden="true" /><span>En orange : aucun nouveau relevé du capteur depuis plus de 30 minutes. Une coupure plus courte conserve la couleur habituelle.</span></p>
-    <footer className={styles.actions}><Button variant="primary" fullWidth busy={refreshing} disabled={loading} onClick={() => { void onRefresh(); }}>{!refreshing && <RefreshCw aria-hidden="true" />}{refreshing ? "Actualisation…" : "Actualiser"}</Button></footer>
   </div>;
 }

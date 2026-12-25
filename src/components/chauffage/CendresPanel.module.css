@@ -19,3 +19,8 @@
 .choice .selected { background: var(--farm-surface); color: var(--farm-text); border-color: var(--farm-divider); }
 .delayRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .footerNote { margin: 8px 0 0; color: var(--farm-muted); font-size: 13px; line-height: 1.45; }
+
+.secondary { border-top: 1px solid var(--farm-divider); padding-top: 6px; }
+.secondary > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--farm-accent); font-size: 14px; font-weight: 650; }
+.secondary[open] { display: grid; gap: 14px; }
+.secondary > summary:focus-visible { outline: 3px solid var(--farm-accent); outline-offset: 2px; }

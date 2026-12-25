@@ -91,6 +91,7 @@ export default function CendresPanel({ state, loading, loadError, offline, busy,
       {error && <Notice tone="error">{error}</Notice>}
       {done && <p className={styles.state} role="status">{done}</p>}
 
+      <details className={styles.secondary}><summary>Rappels et nettoyages précédents</summary>
       <details className={styles.details} open={dateOpen} onToggle={e => setDateOpen(e.currentTarget.open)}>
         <summary>Enregistrer à une autre date</summary>
         <Field label="Date et heure du nettoyage" htmlFor="cendres-past" hint="Pour noter un nettoyage déjà fait. Pas de date future.">
@@ -113,11 +114,12 @@ export default function CendresPanel({ state, loading, loadError, offline, busy,
       </div>
 
       {state.cleanings.length > 0 && <div className={styles.block}>
-        <span className={styles.label}>Historique</span>
+        <span className={styles.label}>Nettoyages précédents</span>
         <ul className={styles.history}>{shown.map(c => <li key={c.id}><time dateTime={c.at}>{shortDate(c.at)}</time>
-          <Button variant="ghost" aria-label={`Retirer le nettoyage du ${shortDate(c.at)}`} disabled={offline || busy} onClick={() => { if (window.confirm("Retirer ce nettoyage de l'historique ?")) void act(() => onRemove(c.id), "Nettoyage retiré."); }}><Trash2 aria-hidden="true" /></Button></li>)}</ul>
+          <Button variant="ghost" aria-label={`Retirer le nettoyage du ${shortDate(c.at)}`} disabled={offline || busy} onClick={() => { if (window.confirm("Retirer ce nettoyage ?")) void act(() => onRemove(c.id), "Nettoyage retiré."); }}><Trash2 aria-hidden="true" /></Button></li>)}</ul>
         {state.cleanings.length > 5 && <Button variant="ghost" onClick={() => setAll(v => !v)}>{all ? "Voir moins" : `Voir les ${state.cleanings.length} nettoyages`}</Button>}
       </div>}
+      </details>
     </section>
     {sheet && <ReminderSheet busy={busy} offline={offline} initial={state.reminder} onSave={onSaveReminder} onClose={() => setSheet(false)} />}
   </>;
