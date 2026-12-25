@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-/** Commands and ballon A protection for the building D Meross thermostat. */
+/** Sends app commands to Home Assistant; ballon A protection runs inside Home Assistant. */
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { ROOM_D_PATH, ROOM_D_ENTITY, ROOM_D_TANK_A, defaultRoomDProtection, validRoomDRequest } from "../src/lib/room-d-control.ts";
+import { ROOM_D_PATH, ROOM_D_ENTITY, ROOM_D_TANK_A, validRoomDRequest } from "../src/lib/room-d-control.ts";
 
 const REQUEST_KEY = /^\d{13}-[a-f0-9]{32}$/;
+const HELPERS = { enabled: "input_boolean.ferme_room_d_protection_enabled", stop: "input_number.ferme_room_d_stop", resume: "input_number.ferme_room_d_resume", latched: "input_boolean.ferme_room_d_cut_active", restore: "input_text.ferme_room_d_restore" };
 function required(env, key) { if (!env[key]?.trim()) throw new Error(`missing-${key}`); return env[key].trim(); }
 async function json(url, init = {}, timeoutMs = 12_000) {
   const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -30,6 +31,7 @@ function client(env) {
   return {
     states: async () => (await json(`${haBase}/api/states`, { headers: haHeaders })).data,
     call: async (service, data) => json(`${haBase}/api/services/climate/${service}`, { method: "POST", headers: haHeaders, body: JSON.stringify({ entity_id: ROOM_D_ENTITY, ...data }) }),
+    helper: async (domain, service, entityId, data = {}) => json(`${haBase}/api/services/${domain}/${service}`, { method: "POST", headers: haHeaders, body: JSON.stringify({ entity_id: entityId, ...data }) }),
     readStatus: async () => (await db("status")).data,
     writeStatus: async status => db("status", "PUT", status),
     requests: async () => (await db("requests?orderBy=%22%24key%22&limitToLast=30")).data ?? {},
@@ -51,15 +53,31 @@ function thermostat(states) {
   if (!e || ["unavailable", "unknown"].includes(e.state)) return null;
   return { hvac: e.state, preset: e.attributes?.preset_mode ?? null, target: typeof e.attributes?.temperature === "number" ? e.attributes.temperature : null };
 }
-function freshStatus(raw, states) {
+export function freshStatus(raw, states) {
   const t = thermostat(states);
-  const p = raw?.protection && Number.isInteger(raw.protection.stop) && Number.isInteger(raw.protection.resume) ? raw.protection : defaultRoomDProtection;
-  return { ...raw, available: Boolean(t), updatedAt: Date.now(), revision: Number.isInteger(raw?.revision) ? raw.revision : 0, hvac: t?.hvac ?? null, preset: t?.preset ?? null, target: t?.target ?? null, tankA: measure(states), protection: { enabled: p.enabled === true, stop: p.stop, resume: p.resume, latched: p.latched === true } };
+  const enabled = entity(states, HELPERS.enabled), stop = entity(states, HELPERS.stop), resume = entity(states, HELPERS.resume), latched = entity(states, HELPERS.latched);
+  const thresholds = { stop: Number(stop?.state), resume: Number(resume?.state) };
+  const helpersReady = ["on", "off"].includes(enabled?.state) && ["on", "off"].includes(latched?.state) && Number.isInteger(thresholds.stop) && Number.isInteger(thresholds.resume) && thresholds.stop >= 35 && thresholds.resume >= thresholds.stop + 1 && thresholds.resume <= 80;
+  return { ...raw, available: Boolean(t && helpersReady), updatedAt: Date.now(), revision: Number.isInteger(raw?.revision) ? raw.revision : 0, hvac: t?.hvac ?? null, preset: t?.preset ?? null, target: t?.target ?? null, tankA: measure(states), protection: { enabled: enabled?.state === "on", stop: helpersReady ? thresholds.stop : 63, resume: helpersReady ? thresholds.resume : 66, latched: latched?.state === "on" } };
 }
 export async function applyCommand(api, request, status) {
-  if (status.protection.latched && status.protection.enabled && !["off", "protection"].includes(request.command)) throw new Error("Protection du ballon A active : chauffage D coupé.");
-  if (request.command === "protection") return { ...status, revision: status.revision + 1, protection: { ...status.protection, enabled: request.enabled, stop: request.stop, resume: request.resume } };
-  if (request.command === "off") await api.call("set_hvac_mode", { hvac_mode: "off" });
+  if (!["off", "protection"].includes(request.command)) {
+    const latest = freshStatus(status, await api.states());
+    if (!latest.available) throw new Error("État Home Assistant indisponible.");
+    if (latest.protection.enabled && (latest.protection.latched || latest.tankA === null || latest.tankA <= latest.protection.stop)) throw new Error("Protection du ballon A active : chauffage D coupé.");
+  }
+  if (request.command === "protection") {
+    await api.helper("input_number", "set_value", HELPERS.stop, { value: request.stop });
+    await api.helper("input_number", "set_value", HELPERS.resume, { value: request.resume });
+    await api.helper("input_boolean", request.enabled ? "turn_on" : "turn_off", HELPERS.enabled);
+    const states = await api.states();
+    if (Number(entity(states, HELPERS.stop)?.state) !== request.stop || Number(entity(states, HELPERS.resume)?.state) !== request.resume || (entity(states, HELPERS.enabled)?.state === "on") !== request.enabled) throw new Error("Réglages Home Assistant non confirmés.");
+    return { ...status, revision: status.revision + 1 };
+  }
+  if (request.command === "off") {
+    if (status.protection.latched) await api.helper("input_text", "set_value", HELPERS.restore, { value: "{}" });
+    await api.call("set_hvac_mode", { hvac_mode: "off" });
+  }
   if (request.command === "heat") await api.call("set_hvac_mode", { hvac_mode: "heat" });
   if (request.command === "auto") { await api.call("set_hvac_mode", { hvac_mode: "heat" }); await api.call("set_preset_mode", { preset_mode: "auto" }); }
   if (request.command === "manual") { await api.call("set_hvac_mode", { hvac_mode: "heat" }); await api.call("set_preset_mode", { preset_mode: "custom" }); await api.call("set_temperature", { temperature: request.temperature }); }
@@ -69,26 +87,7 @@ export async function applyCommand(api, request, status) {
   if (!actual || (request.command === "auto" && actual.preset !== "auto") || (request.command === "manual" && (actual.preset !== "custom" || actual.target !== request.temperature))) { await delay(1000); actual = thermostat(await api.states()); }
   const matches = actual && (request.command === "off" ? actual.hvac === "off" : request.command === "heat" ? actual.hvac === "heat" : request.command === "auto" ? actual.hvac === "heat" && actual.preset === "auto" : request.command === "manual" ? actual.hvac === "heat" && actual.preset === "custom" && actual.target === request.temperature : actual.target === request.temperature);
   if (!matches) throw new Error("État non confirmé par Home Assistant.");
-  return { ...status, revision: status.revision + 1, ...(request.command === "off" && status.protection.latched ? { restore: null } : {}) };
-}
-export async function protect(api, status, states) {
-  const p = status.protection; const t = thermostat(states); const tankA = measure(states);
-  if (!t) return status;
-  const mustStop = p.enabled && (tankA === null || tankA <= p.stop);
-  if (mustStop) {
-    if (!p.latched) { status = { ...status, protection: { ...p, latched: true }, restore: t.hvac === "off" ? null : { preset: t.preset, target: t.target } }; await api.writeStatus(status); }
-    if (t.hvac !== "off") await api.call("set_hvac_mode", { hvac_mode: "off" });
-    return status;
-  }
-  if (p.latched && (!p.enabled || (tankA !== null && tankA >= p.resume))) {
-    if (status.restore) {
-      await api.call("set_hvac_mode", { hvac_mode: "heat" });
-      if (["auto", "custom", "comfort", "sleep", "away"].includes(status.restore.preset)) await api.call("set_preset_mode", { preset_mode: status.restore.preset });
-      if (status.restore.preset !== "auto" && typeof status.restore.target === "number") await api.call("set_temperature", { temperature: status.restore.target });
-    }
-    status = { ...status, protection: { ...p, latched: false }, restore: null }; await api.writeStatus(status);
-  }
-  return status;
+  return { ...status, revision: status.revision + 1 };
 }
 export async function cycle(api) {
   let states = await api.states();
@@ -104,8 +103,6 @@ export async function cycle(api) {
     try { status = await applyCommand(api, request, status); await api.writeStatus(status); await api.finish(id, "accepted", "Réglage confirmé par Home Assistant."); }
     catch (error) { await api.finish(id, "uncertain", error instanceof Error ? error.message : "État non confirmé."); }
   }
-  states = await api.states();
-  status = await protect(api, status, states);
   await api.writeStatus(freshStatus(status, await api.states()));
 }
 export async function main(args = process.argv.slice(2), env = process.env) {
