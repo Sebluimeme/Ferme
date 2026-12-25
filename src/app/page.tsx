@@ -8,6 +8,7 @@ import { getUrgentTasks, getTaskStats, getDaysUntilDue } from "@/services/task-s
 import { getGestationAlert, getHeatAlert, formatGestationDate } from "@/lib/reproduction";
 import { groupChaleursByAnimal } from "@/components/HeatAlerts";
 import QuickDistributionCard from "@/components/QuickDistributionCard";
+import HeatingHomeCard from "@/components/chauffage/HeatingHomeCard";
 import { useMemo } from "react";
 import type { Animal } from "@/store/store";
 import {
@@ -88,6 +89,8 @@ export default function DashboardPage() {
       <h1 className="text-2xl font-bold text-stone-900">Tableau de bord</h1>
 
       <QuickDistributionCard historyLimit={4} />
+
+      <HeatingHomeCard />
 
       {/* Rappels reproduction */}
       {(upcomingHeats.length > 0 || upcomingBirths.length > 0) && (

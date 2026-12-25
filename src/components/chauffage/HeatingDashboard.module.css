@@ -85,4 +85,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .equipment { transition: none; } }
 
-.extraPanel { margin-top: 16px; min-width: 0; }
+.extraPanel { display: grid; gap: 16px; margin-top: 16px; min-width: 0; }
