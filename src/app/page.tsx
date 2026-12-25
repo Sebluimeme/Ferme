@@ -88,10 +88,6 @@ export default function DashboardPage() {
 
       <h1 className="text-2xl font-bold text-stone-900">Tableau de bord</h1>
 
-      <QuickDistributionCard historyLimit={4} />
-
-      <HeatingHomeCard />
-
       {/* Rappels reproduction */}
       {(upcomingHeats.length > 0 || upcomingBirths.length > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -154,6 +150,10 @@ export default function DashboardPage() {
           )}
         </div>
       )}
+
+      <QuickDistributionCard historyLimit={4} />
+
+      <HeatingHomeCard />
 
       {latestWeather && (
         <button

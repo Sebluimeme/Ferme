@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { getDeploymentVersion } from "@/lib/deployment-version";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  const version = process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_APP_VERSION || "local";
+  const version = getDeploymentVersion();
   return NextResponse.json(
     { version },
     { headers: { "Cache-Control": "no-store, max-age=0" } },
