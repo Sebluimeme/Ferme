@@ -196,7 +196,7 @@ export default function PurchaseInvoiceEditor({ invoice, transactions, productio
   const addCameraPages = async (photos: File[]) => {
     if (!photos.length || scanBusy) return;
     setScanBusy(true); setScanProgress("Préparation des pages…"); setError(null);
-    try { chooseFile(await appendScanPhotos(current.current.file, photos)); }
+    try { chooseFile(!current.current.file && photos.length === 1 ? photos[0] : await appendScanPhotos(current.current.file, photos)); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible d’ajouter ces pages."); }
     finally { setScanBusy(false); setScanProgress(""); }
   };

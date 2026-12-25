@@ -37,6 +37,14 @@ try {
   assert.equal(extractScanSuggestions("Veuillez payer 33,46 € au plus tard le 23/12/2026").date, undefined);
   assert.equal(extractScanSuggestions("Date échéance : 23/12/2026").date, undefined);
   assert.equal(extractScanSuggestions("FACTURE N FACTURE\nDate : 05/10/2026").reference, undefined);
+  const elyx = extractScanSuggestions("FACTURE\nN° pièce Date Client\nFAC2607ELY0033 31/07/2026 81149\nTotal HT 23,36 €\nTOTAL TTC 25,28 €", ["ELYX"]);
+  assert.equal(elyx.reference, "FAC2607ELY0033");
+  assert.equal(elyx.date, "2026-07-31");
+  assert.equal(elyx.montant, "25,28");
+  const elyxPhoto = extractScanSuggestions("N° pièce Date Client 20 08\n| FAC2607ELY0033 31/07/2026 81149\nMontant Reste à régler N° Mandat\nMode de réglement Echéance Montant Reste à régler\n1 Virement 15/08/2026 25,28 25,28\nTOTAL TTC 25.288");
+  assert.equal(elyxPhoto.reference, "FAC2607ELY0033");
+  assert.equal(elyxPhoto.date, "2026-07-31");
+  assert.equal(elyxPhoto.montant, "25,28");
   console.log("4 scénarios de lecture documentaire réussis.");
 } finally {
   await rm(directory, { recursive: true, force: true });

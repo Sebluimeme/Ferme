@@ -34,15 +34,23 @@ export function extractScanSuggestions(text: string, suppliers: string[] = []): 
     : /quittance|fermage|loyer/i.test(content) ? "quittance"
       : /avis d.imposition|taxe fonci[eè]re|imp[oô]t/i.test(content) ? "avis"
         : "facture";
-  const totalIndex = lines.findIndex(line => /(?:total\s*(?:t\.?\s*t\.?\s*c|[àa]\s*payer|g[ée]n[ée]ral)|net\s*[àa]\s*payer|somme\s*[àa]\s*payer|montant\s*(?:t\.?\s*t\.?\s*c|[àa]\s*r[ée]gler|[àa]\s*payer)|veuillez\s*payer)/i.test(line));
-  const totalLine = totalIndex >= 0 ? lines[totalIndex] : "";
+  const totalIndices = lines.map((line, index) => /(?:total\s*(?:t\.?\s*t\.?\s*c|[àa]\s*payer|g[ée]n[ée]ral)|net\s*[àa]\s*payer|somme\s*[àa]\s*payer|montant\s*(?:t\.?\s*t\.?\s*c|[àa]\s*r[ée]gler|[àa]\s*payer)|veuillez\s*payer)/i.test(line) ? index : -1).filter(index => index >= 0);
   const amountPattern = /\b\d{1,3}(?:[ .\u00a0\u202f]\d{3})*[,.]\d{2}\b|\b\d{1,8}[,.]\d{2}\b/g;
-  const monetaryValues = totalLine.match(amountPattern) || (totalIndex >= 0 && /^\s*\d[\d\s.,]*\s*€?\s*$/.test(lines[totalIndex + 1] || "") ? lines[totalIndex + 1].match(amountPattern) : null) || [];
-  const montant = monetaryValues.length ? amount(monetaryValues[monetaryValues.length - 1]) : undefined;
-  const dateIndex = lines.findIndex(line => /(?:date\s*(?:de\s*|d['’]\s*)?(?:facture|[ée]mission|[ée]dition|validation|pi[eè]ce)|^date\s*[:：](?:\s|$)|^date$|facture.{0,60}\bdu\b|fait\s+[àa].{0,80}\ble\b)/i.test(line));
+  const totalAmount = totalIndices.map(index => {
+    const sameLine = lines[index].match(amountPattern);
+    const nextLine = /^\s*\d[\d\s.,]*\s*€?\s*$/.test(lines[index + 1] || "") ? lines[index + 1].match(amountPattern) : null;
+    const values = sameLine || nextLine || [];
+    return values.length ? amount(values[values.length - 1]) : undefined;
+  }).find(Boolean);
+  const remainingIndex = lines.findIndex(line => /reste\s+[àa]\s+r[eé]g/i.test(line));
+  const remainingValues = remainingIndex < 0 ? [] : lines.slice(remainingIndex, remainingIndex + 5).flatMap(line => line.match(amountPattern) || []);
+  const montant = totalAmount || (remainingValues.length ? amount(remainingValues[remainingValues.length - 1]) : undefined);
+  const dateIndex = lines.findIndex(line => /(?:date\s*(?:de\s*|d['’]\s*)?(?:facture|[ée]mission|[ée]dition|validation|pi[eè]ce)|^date\s*[:：](?:\s|$)|^date$|n[°o]?\s*pi[eè]ce\s+date\b|facture.{0,60}\bdu\b|fait\s+[àa].{0,80}\ble\b)/i.test(line));
   const foundDate = dateIndex < 0 ? undefined : date(lines[dateIndex]) || date(lines[dateIndex + 1] || "");
-  const referenceLine = lines.find(line => /(?:facture\s+n[°o]?|r[ée]f[ée]rence\s*:|n[°o]?\s*(?:titre|facture|document|pi[eè]ce))/i.test(line));
-  const referenceCandidate = referenceLine?.match(/(?:\bn[°o]?\s+|\bn[°o]\s*|r[ée]f[ée]rence\s*(?:de\s*la\s*facture)?\s*:?\s*)([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1];
+  const referenceIndex = lines.findIndex(line => /(?:facture\s+n[°o]?|r[ée]f[ée]rence\s*:|n[°o]?\s*(?:titre|facture|document|pi[eè]ce))/i.test(line));
+  const referenceLine = referenceIndex < 0 ? "" : lines[referenceIndex];
+  const referenceCandidate = referenceLine.match(/(?:\bn[°o]?\s+|\bn[°o]\s*|r[ée]f[ée]rence\s*(?:de\s*la\s*facture)?\s*:?\s*)([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1]
+    || (/n[°o]?\s*pi[eè]ce\s+date\b/i.test(referenceLine) ? lines[referenceIndex + 1]?.match(/^[^A-Z0-9]{0,5}([A-Z0-9][A-Z0-9/-]{4,})\s+\d{1,2}[/.\-]\d{1,2}[/.\-]20\d{2}\b/i)?.[1] : undefined);
   const reference = referenceCandidate && /\d/.test(referenceCandidate) ? referenceCandidate : undefined;
   const fournisseur = suppliers
     .filter(name => name.trim().length >= 3)
@@ -83,15 +91,15 @@ async function canvasFromImage(file: File, maxDimension = 2000): Promise<HTMLCan
 export async function appendScanPhotos(existing: File | null, photos: File[]): Promise<File> {
   if (!photos.length) throw new Error("Choisissez au moins une photo.");
   if (photos.length > 12) throw new Error("Ajoutez au maximum 12 pages à la fois.");
-  if (existing && existing.type !== "application/pdf") throw new Error("Le justificatif déjà choisi n’est pas un PDF. Remplacez-le avant d’ajouter des pages.");
   const { PDFDocument } = await import("pdf-lib");
-  const pdf = existing ? await PDFDocument.load(await existing.arrayBuffer()) : await PDFDocument.create();
-  if (pdf.getPageCount() + photos.length > 20) throw new Error("Le document ne peut pas dépasser 20 pages.");
-  for (const photo of photos) {
+  const pdf = existing?.type === "application/pdf" ? await PDFDocument.load(await existing.arrayBuffer()) : await PDFDocument.create();
+  const allPhotos = existing && existing.type !== "application/pdf" ? [existing, ...photos] : photos;
+  if (pdf.getPageCount() + allPhotos.length > 20) throw new Error("Le document ne peut pas dépasser 20 pages.");
+  for (const photo of allPhotos) {
     if (!/^image\/(?:jpeg|png|webp)$/i.test(photo.type) || !photo.size || photo.size > MAX_FILE_BYTES) {
       throw new Error("Pour assembler plusieurs pages, choisissez des photos JPEG, PNG ou WebP de moins de 10 Mo chacune.");
     }
-    const canvas = await canvasFromImage(photo);
+    const canvas = await canvasFromImage(photo, 3000);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
     if (!blob) throw new Error("Impossible de préparer cette photo.");
     const image = await pdf.embedJpg(await blob.arrayBuffer());
@@ -100,7 +108,7 @@ export async function appendScanPhotos(existing: File | null, photos: File[]): P
   }
   const bytes = await pdf.save({ useObjectStreams: true });
   if (bytes.length > MAX_FILE_BYTES) throw new Error("Le document assemblé dépasse 10 Mo. Réduisez le nombre de pages ou leur résolution.");
-  return new File([new Uint8Array(bytes)], existing?.name || `justificatif-${new Date().toISOString().slice(0, 10)}.pdf`, { type: "application/pdf" });
+  return new File([new Uint8Array(bytes)], existing?.type === "application/pdf" ? existing.name : `justificatif-${new Date().toISOString().slice(0, 10)}.pdf`, { type: "application/pdf" });
 }
 
 export async function scanPurchaseDocument(file: File, suppliers: string[], onProgress?: (message: string) => void): Promise<ScanSuggestions> {
@@ -125,7 +133,7 @@ export async function scanPurchaseDocument(file: File, suppliers: string[], onPr
         let text = layer.items.map(item => "str" in item ? `${item.str}${item.hasEOL ? "\n" : " "}` : "").join("");
         if (text.trim().length < 60) {
           const basicViewport = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({ scale: Math.min(2, 1800 / Math.max(basicViewport.width, basicViewport.height)) });
+          const viewport = page.getViewport({ scale: Math.min(4, 3000 / Math.max(basicViewport.width, basicViewport.height)) });
           const canvas = document.createElement("canvas");
           canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
           const context = canvas.getContext("2d");
