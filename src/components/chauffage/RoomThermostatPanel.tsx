@@ -74,13 +74,13 @@ function RoomDSettings({ status, offline, busy, refreshing, error, onRefresh, on
   return <Sheet title="Thermostat · bâtiment D" description="Meross · chauffage et protection du ballon A" onClose={onClose} busy={busy || pendingKind !== null}>
     <div className={styles.sheetBody}>
       {!ready && pendingKind === null && <><Notice tone="warning">{offline ? "Le téléphone signale une connexion interrompue. Réessaie la lecture." : error || "État récent du thermostat en attente. Vérifie la connexion."}</Notice><Button variant="secondary" busy={refreshing} disabled={refreshing} onClick={() => { void onRefresh().catch(() => {}); }}>Vérifier la connexion</Button></>}
-      <section><h3>Chauffage</h3><div className={styles.choices}>
-        <Button variant="secondary" disabled={!ready} onClick={() => { void send("off"); }}>Arrêter</Button>
-        <Button variant="secondary" disabled={!ready || !!protectedNow} onClick={() => { void send("heat"); }}>Mettre en marche</Button>
+      <section><h3>Chauffage</h3><div className={styles.choices} role="group" aria-label="État du chauffage du bâtiment D">
+        <Button variant="secondary" aria-pressed={!!status?.available && status.hvac === "off"} disabled={!ready} onClick={() => { void send("off"); }}>Arrêter</Button>
+        <Button variant="secondary" aria-pressed={!!status?.available && status.hvac === "heat"} disabled={!ready || !!protectedNow} onClick={() => { void send("heat"); }}>Mettre en marche</Button>
       </div></section>
-      <section><h3>Mode</h3><div className={styles.choices}>
-        <Button variant="secondary" disabled={!ready || !!protectedNow || !validTarget} onClick={() => { void send("manual", { temperature: target }); }}>Manuel</Button>
-        <Button variant="secondary" disabled={!ready || !!protectedNow} onClick={() => { void send("auto"); }}>Suivre le planning</Button>
+      <section><h3>Mode</h3><div className={styles.choices} role="group" aria-label="Mode du thermostat du bâtiment D">
+        <Button variant="secondary" aria-pressed={!!status?.available && status.preset === "custom"} disabled={!ready || !!protectedNow || !validTarget} onClick={() => { void send("manual", { temperature: target }); }}>Manuel</Button>
+        <Button variant="secondary" aria-pressed={!!status?.available && status.preset === "auto"} disabled={!ready || !!protectedNow} onClick={() => { void send("auto"); }}>Suivre le planning</Button>
       </div><p className={styles.hint}>Le planning est celui enregistré dans le thermostat Meross.</p>
         <HeatingSettingConfirmation pending={pendingKind === "mode"} confirmed={!!status?.available && pendingKind !== "mode"} pendingText="Mode en cours de confirmation…" confirmedText={`Mode actuel : ${status?.preset === "auto" ? "planning" : status?.preset === "custom" ? "manuel" : status?.hvac === "off" ? "arrêt" : "chauffage"}`} />
       </section>
