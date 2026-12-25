@@ -109,6 +109,12 @@ try {
     assert.equal(invoice.produit, "Alimentation · Frais communs");
     assert.equal(invoice.fournisseur, undefined);
   });
+  await test("seuls les achats liés aux machines proposent un matériel, la reproduction animale est distincte des semences végétales", () => {
+    assert.deepEqual(model.PURCHASE_TYPES.filter(type => model.canLinkVehicle(type.value)).map(type => type.value), ["reparation", "carburant", "materiel"]);
+    const reproduction = model.buildPurchaseInvoice(draft({ montant: "25,28", allocations: [{ id: "porcs-1", production: "Porcs", typeAchat: "reproduction", description: "Semence porcine", quantite: "", montant: "25,28" }] }));
+    assert.equal(reproduction.sousCategorie, "Reproduction");
+    assert.match(model.PURCHASE_TYPES.find(type => type.value === "semences").label, /végétales/);
+  });
   await test("fermage et taxes conservent le type de justificatif sans changer le total", () => {
     const rent = model.buildPurchaseInvoice(draft({ documentType: "quittance", allocations: [{ id: "rent", production: "Frais communs", typeAchat: "fermage", description: "Location des terres", quantite: "", montant: "350" }] }));
     assert.equal(rent.documentType, "quittance");

@@ -42,6 +42,9 @@ export default function CoutsPageContent() {
   const [panel, setPanel] = useState<"filters" | "more" | "financing" | "newExpense" | null>(null);
   const [invoiceEditor, setInvoiceEditor] = useState<PurchaseInvoice | "new" | null>(null);
   const [newExpenseMode, setNewExpenseMode] = useState<"manual" | "scan">("manual");
+  const [initialScanFile, setInitialScanFile] = useState<File | null>(null);
+  const startCameraRef = useRef<HTMLInputElement>(null);
+  const startFileRef = useRef<HTMLInputElement>(null);
   const [subsidyEditor, setSubsidyEditor] = useState<SubsidyPayment | "new" | null>(null);
   const [legacyEditor, setLegacyEditor] = useState<Transaction | "revenue" | "new" | null>(null);
   const [debtEditor, setDebtEditor] = useState<{ kind: "avance" | "remboursement"; payeur: FarmCreditor } | null>(null);
@@ -108,9 +111,12 @@ export default function CoutsPageContent() {
   const maximum = Math.max(1, ...groups.map(g => g.expense));
   const unassigned = filteredAnalysis.filter(t => t.production === "À affecter" && t.operation === "Dépenses").reduce((sum, t) => sum + t.montant, 0);
   const edit = (transaction: Transaction) => { setSelected(null); if (isPurchaseInvoice(transaction)) setInvoiceEditor(transaction); else if (isSubsidyPayment(transaction)) setSubsidyEditor(transaction); else setLegacyEditor(transaction); };
-  const startExpense = (mode: "manual" | "scan") => { setPanel(null); setNewExpenseMode(mode); setInvoiceEditor("new"); };
+  const startExpense = (mode: "manual" | "scan", selectedFile: File | null = null) => {
+    if (mode === "scan" && !selectedFile) return;
+    setInitialScanFile(selectedFile); setPanel(null); setNewExpenseMode(mode); setInvoiceEditor("new");
+  };
   const saved = (warning?: string) => {
-    setInvoiceEditor(null); setSubsidyEditor(null); setLegacyEditor(null); setDebtEditor(null);
+    setInvoiceEditor(null); setInitialScanFile(null); setSubsidyEditor(null); setLegacyEditor(null); setDebtEditor(null);
     setMessage({ tone: warning ? "warning" : "success", text: warning || "Enregistrement confirmé." });
   };
   const remove = async () => {
@@ -170,9 +176,11 @@ export default function CoutsPageContent() {
     </div>}
     <div className={styles.purchaseAction}><Button variant="primary" fullWidth onClick={() => view === "aides" ? setSubsidyEditor("new") : setPanel("newExpense")}><Plus aria-hidden="true" />{view === "aides" ? "Enregistrer une aide reçue" : "Ajouter une dépense"}</Button></div>
 
-    {panel === "newExpense" && <Sheet title="Ajouter une dépense" description="Comment souhaitez-vous commencer ? Vous pourrez vérifier et compléter les informations avant d’enregistrer." onClose={() => setPanel(null)}><div className={styles.startChoices}>
-      <div><Button variant="primary" fullWidth onClick={() => startExpense("scan")}><Camera aria-hidden="true" />Scanner un document</Button><p>Photographier une facture ou choisir une photo ou un PDF.</p></div>
+    {panel === "newExpense" && <Sheet title="Ajouter une dépense" description="Comment souhaitez-vous commencer ? Vous pourrez vérifier et compléter les informations avant d’enregistrer." onClose={() => setPanel(null)}><div className={styles.startChoices}>
+      <div><Button variant="primary" fullWidth onClick={() => startCameraRef.current?.click()}><Camera aria-hidden="true" />Scanner un document</Button><p>L’appareil photo s’ouvre immédiatement ; la lecture démarre après la prise de vue.</p><Button variant="ghost" fullWidth onClick={() => startFileRef.current?.click()}><Paperclip aria-hidden="true" />Choisir une photo ou un PDF</Button></div>
       <div><Button fullWidth onClick={() => startExpense("manual")}><PenLine aria-hidden="true" />Saisir manuellement</Button><p>Entrer directement le montant et les détails de la dépense.</p></div>
+      <input ref={startCameraRef} className={styles.fileInput} type="file" accept="image/*" capture="environment" onChange={event => { const selected = event.target.files?.[0]; event.target.value = ""; if (selected) startExpense("scan", selected); }} aria-label="Photographier le justificatif" />
+      <input ref={startFileRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif" onChange={event => { const selected = event.target.files?.[0]; event.target.value = ""; if (selected) startExpense("scan", selected); }} aria-label="Choisir une photo ou un PDF" />
     </div></Sheet>}
 
     {panel === "filters" && <Sheet title="Filtrer les écritures" onClose={() => setPanel(null)} footer={<Button variant="primary" fullWidth onClick={() => setPanel(null)}>Afficher les résultats</Button>}>
@@ -205,7 +213,7 @@ export default function CoutsPageContent() {
       <Button variant="danger" fullWidth onClick={() => { setDeleteTarget(selected); setSelected(null); setDeleteError(""); }}><Trash2 aria-hidden="true" />Supprimer {isPurchaseInvoice(selected) ? "la facture" : "l’écriture"}</Button>
     </Sheet>}
     {deleteTarget && <Sheet title="Confirmer la suppression" onClose={() => setDeleteTarget(null)} busy={deleteBusy} footer={<Button variant="danger" fullWidth busy={deleteBusy} onClick={remove}>Supprimer définitivement</Button>}><p>{isPurchaseInvoice(deleteTarget) ? "La facture et toutes ses affectations seront supprimées." : "Cette écriture sera supprimée."}</p><p><strong>{isPurchaseInvoice(deleteTarget) ? purchaseInvoiceTitle(deleteTarget) : deleteTarget.produit || "Écriture"} · {money(deleteTarget.montant)}</strong></p>{deleteError && <Notice tone="error">{deleteError}</Notice>}<Button fullWidth onClick={() => setDeleteTarget(null)} disabled={deleteBusy}>Conserver</Button></Sheet>}
-    {invoiceEditor && <PurchaseInvoiceEditor invoice={invoiceEditor === "new" ? undefined : invoiceEditor} entryMode={invoiceEditor === "new" ? newExpenseMode : "manual"} transactions={transactions} productions={productions} suppliers={suppliers} vehicles={vehicles} userId={state.user?.uid || ""} onClose={() => setInvoiceEditor(null)} onSaved={saved} />}
+    {invoiceEditor && <PurchaseInvoiceEditor invoice={invoiceEditor === "new" ? undefined : invoiceEditor} entryMode={invoiceEditor === "new" ? newExpenseMode : "manual"} initialScanFile={invoiceEditor === "new" ? initialScanFile : null} transactions={transactions} productions={productions} suppliers={suppliers} vehicles={vehicles} userId={state.user?.uid || ""} onClose={() => { setInvoiceEditor(null); setInitialScanFile(null); }} onSaved={saved} />}
     {subsidyEditor && <SubsidyEditor payment={subsidyEditor === "new" ? undefined : subsidyEditor} productions={productions} userId={state.user?.uid || ""} onClose={() => setSubsidyEditor(null)} onSaved={saved} />}
     {legacyEditor && <FinanceEntryEditor transaction={typeof legacyEditor === "string" ? undefined : legacyEditor} revenue={legacyEditor === "revenue"} config={config} transactions={transactions} onClose={() => setLegacyEditor(null)} onSaved={saved} onConfigChange={setConfig} />}
     {debtEditor && <DebtEntryEditor {...debtEditor} balance={balances[debtEditor.payeur]} transactions={transactions} onClose={() => setDebtEditor(null)} onSaved={() => saved()} />}

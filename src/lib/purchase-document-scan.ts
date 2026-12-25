@@ -1,14 +1,41 @@
-import type { PurchaseDocumentType } from "@/types/purchase-invoice";
+import type { PurchaseDocumentType, PurchaseInvoiceDraft, PurchaseType } from "@/types/purchase-invoice";
 
 export type ScanSuggestions = {
   date?: string;
   montant?: string;
   reference?: string;
   fournisseur?: string;
+  intitule?: string;
+  typeAchat?: PurchaseType;
   documentType?: PurchaseDocumentType;
   warning?: string;
   pages: number;
 };
+
+export type ScanField = "montant" | "date" | "reference" | "fournisseur" | "intitule" | "typeAchat" | "documentType";
+
+/** Proposals populate the review form but never replace a field edited by hand. */
+export function applyScanSuggestionsToDraft(draft: PurchaseInvoiceDraft, scan: ScanSuggestions, isNew: boolean, protectedFields: ReadonlySet<ScanField> = new Set()): PurchaseInvoiceDraft {
+  const canFill = (field: ScanField, current: string) => !protectedFields.has(field) && (isNew || !current.trim());
+  const next = { ...draft };
+  if (scan.montant && canFill("montant", draft.montant)) next.montant = scan.montant;
+  if (scan.date && canFill("date", draft.date)) next.date = scan.date;
+  if (scan.reference && canFill("reference", draft.reference)) next.reference = scan.reference;
+  if (scan.fournisseur && canFill("fournisseur", draft.fournisseur)) next.fournisseur = scan.fournisseur;
+  if (scan.documentType && canFill("documentType", draft.documentType || "")) next.documentType = scan.documentType;
+  if (draft.allocations.length === 1) {
+    const only = draft.allocations[0];
+    const sameAmount = (value: string) => /^\d+(?:[,.]\d{1,2})?$/.test(value) && /^\d+(?:[,.]\d{1,2})?$/.test(draft.montant)
+      && Number(value.replace(",", ".")) === Number(draft.montant.replace(",", "."));
+    const followsTotal = !only.montant || sameAmount(only.montant);
+    next.allocations = [{ ...only,
+      ...(scan.montant && next.montant === scan.montant && followsTotal ? { montant: scan.montant } : {}),
+      ...(scan.intitule && canFill("intitule", only.description) ? { description: scan.intitule } : {}),
+      ...(scan.typeAchat && !protectedFields.has("typeAchat") && only.typeAchat === "autre" ? { typeAchat: scan.typeAchat } : {}),
+    }];
+  }
+  return next;
+}
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -24,6 +51,23 @@ function date(value: string): string | undefined {
   const iso = `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
   const parsed = new Date(`${iso}T12:00:00Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
+/** A product row is safer than a document heading or a payment label. */
+function purchaseTitle(lines: string[]): string | undefined {
+  for (const line of lines) {
+    const row = line.match(/^[|\s]*([A-Z0-9]{6,})\s*(?:[-:]\s*)?((?:[A-ZÀ-Ü][A-ZÀ-Ü'’.-]{2,}\s+){1,5}[A-ZÀ-Ü][A-ZÀ-Ü'’.-]{2,})(?=\s+\d|\s*$)/iu);
+    const candidate = /\d/.test(row?.[1] || "") ? row?.[2]?.trim() : undefined;
+    if (candidate && !/\b(?:FACTURE|TOTAL|CLIENT|DATE|MONTANT|REGLER|RÉGLER|ADRESSE|IBAN|SIRET|TVA)\b/u.test(candidate)) return candidate.slice(0, 1000);
+  }
+  const prestationHeader = lines.findIndex(line => /\bprestations\b/i.test(line) && /\b(?:PU|HT|mont|q[té]|total)\b/i.test(line));
+  if (prestationHeader >= 0) {
+    const detail = lines.slice(prestationHeader + 1, prestationHeader + 14).find(line =>
+      line.length >= 12 && line.length <= 110 && /[a-zà-ÿ]/.test(line) && !/\d{2}[/.-]\d{2}[/.-]\d{2,4}|\b\d+[,.]\d{2}\b/.test(line)
+      && !/^(?:frais de dossier|codes?\b|total\b|TVA\b|page\b)/i.test(line));
+    if (detail) return detail.slice(0, 1000);
+  }
+  return undefined;
 }
 
 /** Proposals only: a document's total may differ from the actual expense. */
@@ -56,11 +100,18 @@ export function extractScanSuggestions(text: string, suppliers: string[] = []): 
     .filter(name => name.trim().length >= 3)
     .sort((a, b) => b.length - a.length)
     .find(name => content.toLocaleLowerCase("fr-FR").includes(name.toLocaleLowerCase("fr-FR")));
+  const intitule = purchaseTitle(lines);
+  const typeAchat: PurchaseType | undefined = /(?:semence|g[ée]n[ée]tique|ins[ée]mination)/i.test(content) && /(?:porc|pi[ée]train|bovin|taureau|g[ée]n[ée]tique|ins[ée]mination)/i.test(content)
+    ? "reproduction"
+    : /(?:nutrition(?:s)? animales?|aliment(?:ation)? pour|aliment b[ée]tail|fourrage)/i.test(content) ? "alimentation"
+      : /\bIBR\b.{0,30}\bELISA\b/i.test(content) ? "soins" : undefined;
   return {
     ...(foundDate ? { date: foundDate } : {}),
     ...(montant ? { montant } : {}),
     ...(reference ? { reference } : {}),
     ...(fournisseur ? { fournisseur } : {}),
+    ...(intitule ? { intitule } : {}),
+    ...(typeAchat ? { typeAchat } : {}),
     documentType,
     ...(documentType === "etat" ? { warning: "Ce document se présente comme un état des sommes. Vérifiez qu’un titre ou une facture correspondant n’a pas déjà été enregistré." } : {}),
     pages: 0,

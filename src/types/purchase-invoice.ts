@@ -4,11 +4,12 @@ import { KNOWN_PAYERS, normalizePayer } from "@/lib/comptabilite-payers";
 export const PURCHASE_TYPES = [
   { value: "alimentation", label: "Alimentation", categorie: "Charges", sousCategorie: "Nourritures" },
   { value: "soins", label: "Soins et vétérinaire", categorie: "Charges", sousCategorie: "Vétérinaire" },
+  { value: "reproduction", label: "Reproduction animale", categorie: "Charges", sousCategorie: "Reproduction" },
   { value: "reparation", label: "Entretien et réparation", categorie: "Charges", sousCategorie: "Entretien" },
   { value: "carburant", label: "Carburant", categorie: "Charges", sousCategorie: "Carburant" },
   { value: "materiel", label: "Achat de matériel", categorie: "Immobilisation", sousCategorie: "Matériel" },
   { value: "animaux", label: "Achat d’animaux", categorie: "Animaux", sousCategorie: "Cheptel" },
-  { value: "semences", label: "Semences et cultures", categorie: "Charges", sousCategorie: "Semences" },
+  { value: "semences", label: "Semences végétales et cultures", categorie: "Charges", sousCategorie: "Semences" },
   { value: "services", label: "Services et cotisations", categorie: "Charges", sousCategorie: "Services" },
   { value: "fermage", label: "Fermage et location", categorie: "Charges", sousCategorie: "Fermage" },
   { value: "impots", label: "Impôts et taxes", categorie: "Charges", sousCategorie: "Impôts et taxes" },
@@ -25,6 +26,11 @@ export const PURCHASE_DOCUMENT_TYPES = [
 export type PurchaseDocumentType = (typeof PURCHASE_DOCUMENT_TYPES)[number]["value"];
 
 export type PurchaseType = (typeof PURCHASE_TYPES)[number]["value"];
+
+/** A vehicle is a machine in the farm fleet, not the animal production itself. */
+export function canLinkVehicle(type: PurchaseType): boolean {
+  return type === "reparation" || type === "carburant" || type === "materiel";
+}
 
 export interface PurchaseAllocationDraft {
   id: string;
