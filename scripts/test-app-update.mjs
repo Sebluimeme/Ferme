@@ -125,8 +125,10 @@ test('CLI deployments expose a distinct version and reload an older dashboard', 
   assert.equal(tracker.consumeReload({ ...consultation, pathname: '/' }), true);
 });
 
-test('deployment URL and Git SHA remain usable version fallbacks', () => {
+test('deployment URL, Git SHA and explicit version remain usable fallbacks', () => {
   assert.equal(getDeploymentVersion({ VERCEL_URL: 'ferme-unique.vercel.app' }), 'ferme-unique.vercel.app');
   assert.equal(getDeploymentVersion({ VERCEL_GIT_COMMIT_SHA: 'abc123' }), 'abc123');
+  assert.equal(getDeploymentVersion({ NEXT_PUBLIC_APP_VERSION: 'publish-123' }), 'publish-123');
+  assert.equal(getDeploymentVersion({ NEXT_PUBLIC_APP_VERSION: 'publish-123', VERCEL_DEPLOYMENT_ID: 'dpl-456' }), 'dpl-456');
   assert.equal(getDeploymentVersion({}), 'local');
 });
