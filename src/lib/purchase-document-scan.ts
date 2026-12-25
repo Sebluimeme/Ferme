@@ -39,10 +39,11 @@ export function extractScanSuggestions(text: string, suppliers: string[] = []): 
   const amountPattern = /\b\d{1,3}(?:[ .\u00a0\u202f]\d{3})*[,.]\d{2}\b|\b\d{1,8}[,.]\d{2}\b/g;
   const monetaryValues = totalLine.match(amountPattern) || (totalIndex >= 0 && /^\s*\d[\d\s.,]*\s*€?\s*$/.test(lines[totalIndex + 1] || "") ? lines[totalIndex + 1].match(amountPattern) : null) || [];
   const montant = monetaryValues.length ? amount(monetaryValues[monetaryValues.length - 1]) : undefined;
-  const dateLine = lines.find(line => /(?:date\s*(?:de\s*)?(?:facture|[ée]mission|[ée]dition)|facture.*\bdu\b)/i.test(line) && date(line));
-  const foundDate = dateLine ? date(dateLine) : lines.map(date).find(Boolean);
-  const referenceLine = lines.find(line => /(?:facture|r[ée]f[ée]rence|n[°o]?\s*(?:titre|facture|document))/i.test(line) && /\b[A-Z0-9][A-Z0-9/-]{4,}\b/i.test(line));
-  const reference = referenceLine?.match(/(?:\bn[°o]?\s+|\bn[°o]\s*|r[ée]f[ée]rence\s*(?:de\s*la\s*facture)?\s*:?\s*)([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1];
+  const dateIndex = lines.findIndex(line => /(?:date\s*(?:de\s*|d['’]\s*)?(?:facture|[ée]mission|[ée]dition|validation|pi[eè]ce)|^date\s*[:：](?:\s|$)|^date$|facture.{0,60}\bdu\b|fait\s+[àa].{0,80}\ble\b)/i.test(line));
+  const foundDate = dateIndex < 0 ? undefined : date(lines[dateIndex]) || date(lines[dateIndex + 1] || "");
+  const referenceLine = lines.find(line => /(?:facture\s+n[°o]?|r[ée]f[ée]rence\s*:|n[°o]?\s*(?:titre|facture|document|pi[eè]ce))/i.test(line));
+  const referenceCandidate = referenceLine?.match(/(?:\bn[°o]?\s+|\bn[°o]\s*|r[ée]f[ée]rence\s*(?:de\s*la\s*facture)?\s*:?\s*)([A-Z0-9][A-Z0-9/-]{4,})/i)?.[1];
+  const reference = referenceCandidate && /\d/.test(referenceCandidate) ? referenceCandidate : undefined;
   const fournisseur = suppliers
     .filter(name => name.trim().length >= 3)
     .sort((a, b) => b.length - a.length)
@@ -64,12 +65,12 @@ async function pdfTools() {
   return pdfjs;
 }
 
-async function canvasFromImage(file: File): Promise<HTMLCanvasElement> {
+async function canvasFromImage(file: File, maxDimension = 2000): Promise<HTMLCanvasElement> {
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(file); }
   catch { throw new Error("Cette photo ne peut pas être lue sur cet appareil. Joignez-la seule ou convertissez-la en JPEG."); }
   try {
-    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -137,7 +138,7 @@ export async function scanPurchaseDocument(file: File, suppliers: string[], onPr
       await task.destroy();
     } else {
       onProgress?.("Lecture de la photo…");
-      texts.push(await recognize(await canvasFromImage(file)));
+      texts.push(await recognize(await canvasFromImage(file, 3000)));
     }
     return { ...extractScanSuggestions(texts.join("\n"), suppliers), pages,
       ...(pages > 8 ? { warning: "Seules les huit premières pages ont été lues. Vérifiez toutes les pages avant de valider." } : {}) };

@@ -49,7 +49,7 @@
 .riskCheck input { width: 24px; height: 24px; flex: none; accent-color: var(--farm-accent); }
 .fileRow { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .fileName { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 15px; color: var(--farm-text); }
-.fileName a { color: var(--farm-accent); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
+.fileName a { color: var(--farm-accent); text-decoration: underline; text-underline-offset: 3px; display: flex; align-items: center; gap: 5px; min-height: 44px; width: fit-content; }
 .fileName svg { width: 16px; height: 16px; flex: none; }
 .fileInput { display: none !important; }
 .note { margin: 8px 0 0; color: var(--farm-muted); font-size: 15px; }

@@ -68,6 +68,7 @@ async function writeDraft(key: string, record: SavedDraft | null) {
 export default function PurchaseInvoiceEditor({ invoice, transactions, productions, suppliers, vehicles, userId, onClose, onSaved }: Props) {
   const [draft, setDraft] = useState<PurchaseInvoiceDraft>(() => invoice ? invoiceToDraft(invoice) : makeEmptyInvoiceDraft());
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanProgress, setScanProgress] = useState("");
   const [scanResult, setScanResult] = useState<ScanSuggestions | null>(null);
@@ -131,6 +132,13 @@ export default function PurchaseInvoiceEditor({ invoice, transactions, productio
     }).catch(() => { if (!cancelled) setLocalStatus("error"); }).finally(() => { if (!cancelled) setReady(true); });
     return () => { cancelled = true; };
   }, [draftKey]);
+
+  useEffect(() => {
+    if (!file) { setPreviewUrl(null); return; }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useEffect(() => {
     const refresh = () => setOnline(navigator.onLine);
@@ -279,7 +287,7 @@ export default function PurchaseInvoiceEditor({ invoice, transactions, productio
           <div className={styles.formGrid}><Field label="Date" htmlFor="purchase-date"><input id="purchase-date" type="date" value={draft.date} onChange={event => change({ ...draft, date: event.target.value })} /></Field><Field label="Payé par" htmlFor="purchase-payer"><select id="purchase-payer" value={normalizePayer(draft.payeur)} onChange={event => change({ ...draft, payeur: event.target.value })}>{uniquePayers([...KNOWN_PAYERS, draft.payeur]).map(value => <option key={value} value={value}>{payerLabel(value)}</option>)}</select></Field></div>
           <div style={{ marginTop: 16 }}><Field label={<>Fournisseur <span className={styles.optional}>· facultatif</span></>} htmlFor="purchase-supplier"><input id="purchase-supplier" list="purchase-known-suppliers" maxLength={240} autoComplete="off" placeholder="Nom du fournisseur" value={draft.fournisseur} onChange={event => change({ ...draft, fournisseur: event.target.value })} /><datalist id="purchase-known-suppliers">{Array.from(new Set(suppliers)).filter(Boolean).map(supplier => <option key={supplier} value={supplier} />)}</datalist></Field></div>
           <div className={styles.attachment}><div className={styles.scanActions}><Button fullWidth onClick={() => cameraRef.current?.click()}><Camera aria-hidden="true" />{file?.type === "application/pdf" ? "Ajouter une page" : "Photographier une page"}</Button><Button fullWidth onClick={() => fileRef.current?.click()}><Paperclip aria-hidden="true" />{invoice?.pieceJointe || file ? "Changer le justificatif" : "Choisir une photo ou un PDF"}</Button></div><input ref={cameraRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => { const photos = Array.from(event.target.files || []); event.target.value = ""; void addCameraPages(photos); }} aria-label="Photographier une page du justificatif" /><input ref={fileRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif" onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ""; }} aria-label="Choisir une photo ou un PDF" />
-            {(file || invoice?.pieceJointe) && <div className={styles.fileRow}><span className={styles.fileName}>{file ? file.name : invoice?.pieceJointe && <a href={invoice.pieceJointe.url} target="_blank" rel="noopener noreferrer">{invoice.pieceJointe.nom}<ExternalLink aria-label="Nouvel onglet" /></a>}</span>{file && <Button className={styles.close} variant="ghost" aria-label="Retirer le justificatif choisi" onClick={() => { current.current = { ...current.current, file: null }; setFile(null); markChanged(); }}><X aria-hidden="true" /></Button>}</div>}
+            {(file || invoice?.pieceJointe) && <div className={styles.fileRow}><span className={styles.fileName}>{file ? <>{file.name}{previewUrl && <a href={previewUrl} target="_blank" rel="noopener noreferrer">Ouvrir le document<ExternalLink aria-label="Nouvel onglet" /></a>}</> : invoice?.pieceJointe && <a href={invoice.pieceJointe.url} target="_blank" rel="noopener noreferrer">{invoice.pieceJointe.nom}<ExternalLink aria-label="Nouvel onglet" /></a>}</span>{file && <Button className={styles.close} variant="ghost" aria-label="Retirer le justificatif choisi" onClick={() => { current.current = { ...current.current, file: null }; setFile(null); markChanged(); }}><X aria-hidden="true" /></Button>}</div>}
             {file && <Button className={styles.readAction} fullWidth onClick={() => void readDocument()}><FileSearch aria-hidden="true" />Lire le document</Button>}
             {scanBusy && <p className={styles.note} role="status">{scanProgress || "Lecture en cours…"}</p>}
             {scanResult && <div className={styles.scanResult} role="status"><strong>Lecture proposée · {scanResult.pages} page{scanResult.pages > 1 ? "s" : ""}</strong><p>{[scanResult.montant && `${scanResult.montant} €`, scanResult.date, scanResult.fournisseur, scanResult.reference].filter(Boolean).join(" · ") || "Aucune donnée fiable reconnue."}</p>{scanResult.warning && <Notice tone="warning">{scanResult.warning}</Notice>}<p className={styles.note}>Contrôlez le document : les chiffres lus automatiquement peuvent être erronés.</p><Button fullWidth onClick={useScanSuggestions}>Reporter ces valeurs dans le formulaire</Button></div>}

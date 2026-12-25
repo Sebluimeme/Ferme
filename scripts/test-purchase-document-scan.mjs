@@ -34,6 +34,9 @@ try {
 
   const uncertain = extractScanSuggestions("VITALAIT PREDEM\nPrix 147,00\nTVA 8,09");
   assert.equal(uncertain.montant, undefined);
+  assert.equal(extractScanSuggestions("Veuillez payer 33,46 € au plus tard le 23/12/2026").date, undefined);
+  assert.equal(extractScanSuggestions("Date échéance : 23/12/2026").date, undefined);
+  assert.equal(extractScanSuggestions("FACTURE N FACTURE\nDate : 05/10/2026").reference, undefined);
   console.log("4 scénarios de lecture documentaire réussis.");
 } finally {
   await rm(directory, { recursive: true, force: true });
