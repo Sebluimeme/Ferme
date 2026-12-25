@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { Button, Card, Notice, farmStyles } from "@/components/ui/FarmUI";
 import { heatingReadingNeedsAttention, type ChauffageStatus, type HeatingMetric } from "@/lib/chauffage";
 import type { HeatingHistoryKey } from "@/lib/chauffage-history";
+import type { RoomDStatus } from "@/lib/room-d-control";
+import HeatingProtectionBanner from "./HeatingProtectionBanner";
 import styles from "./HeatingDashboard.module.css";
 
 type BuildingId = "A" | "B" | "D";
@@ -26,6 +28,7 @@ export interface HeatingDashboardProps {
   topology?: HeatingTopology;
   controlPanel?: ReactNode;
   roomPanel?: ReactNode;
+  protectionStatus?: RoomDStatus | null;
   /** Bloc supplémentaire sous l'installation (ex. nettoyage de la chaudière). */
   extraPanel?: ReactNode;
 }
@@ -136,7 +139,7 @@ function Installation({ status, topology, sourceInterrupted, onSelectMetric, con
   </Card>;
 }
 
-export default function HeatingDashboard({ status, loading, error, refreshing, offline, onRefresh, onSelectMetric, topology = provisionalTopology, controlPanel, roomPanel, extraPanel }: HeatingDashboardProps) {
+export default function HeatingDashboard({ status, loading, error, refreshing, offline, onRefresh, onSelectMetric, topology = provisionalTopology, controlPanel, roomPanel, protectionStatus, extraPanel }: HeatingDashboardProps) {
   const connected = status.connected && status.relayFreshness === "fresh" && !offline;
   const sourceInterrupted = !connected;
   const connectionLabel = offline ? "Hors ligne" : !status.hasData ? "En attente" : !status.connected ? "Home Assistant indisponible" : status.relayFreshness !== "fresh" ? "En retard" : "À jour";
@@ -144,6 +147,7 @@ export default function HeatingDashboard({ status, loading, error, refreshing, o
 
   return <div className={`${farmStyles.theme} ${styles.page}`}>
     <header className={styles.header}><h1>Chauffage</h1><div className={styles.headerActions}><span className={`${styles.connectionStatus} ${connected ? styles.connected : styles.warning}`} aria-live="polite"><ConnectionIcon aria-hidden="true" />{loading && !status.hasData ? "Chargement…" : connectionLabel}</span><Button variant="secondary" className={styles.refresh} busy={refreshing} disabled={loading} onClick={() => { void onRefresh(); }} aria-label="Actualiser les relevés de chauffage"><RefreshCw aria-hidden="true" /></Button></div></header>
+    <HeatingProtectionBanner status={protectionStatus ?? null} />
     {error && !offline && <Notice tone="error" className={styles.notice}>L’actualisation a échoué. Les dernières valeurs connues restent affichées.</Notice>}
     {!loading && !status.hasData && !error && !offline && <Notice className={styles.notice}>Les températures apparaîtront dès les premiers relevés disponibles.</Notice>}
     <Installation status={status} topology={topology} sourceInterrupted={sourceInterrupted} onSelectMetric={onSelectMetric} controlPanel={controlPanel} roomPanel={roomPanel} />

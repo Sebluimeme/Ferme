@@ -9,6 +9,8 @@ import { getGestationAlert, getHeatAlert, formatGestationDate } from "@/lib/repr
 import { groupChaleursByAnimal } from "@/components/HeatAlerts";
 import QuickDistributionCard from "@/components/QuickDistributionCard";
 import HeatingHomeCard from "@/components/chauffage/HeatingHomeCard";
+import HeatingProtectionBanner from "@/components/chauffage/HeatingProtectionBanner";
+import { useRoomDControl } from "@/hooks/useRoomDControl";
 import { useMemo } from "react";
 import type { Animal } from "@/store/store";
 import {
@@ -27,6 +29,7 @@ import {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const roomControl = useRoomDControl();
   const { state } = useAppStore();
   const { alertes, maintenanceAlerts, taches, animaux, weatherReadings, chaleurs } = state;
 
@@ -87,6 +90,8 @@ export default function DashboardPage() {
     <div className="space-y-6 fade-in">
 
       <h1 className="text-2xl font-bold text-stone-900">Tableau de bord</h1>
+
+      <HeatingProtectionBanner status={roomControl.status} />
 
       {/* Rappels reproduction */}
       {(upcomingHeats.length > 0 || upcomingBirths.length > 0) && (

@@ -71,3 +71,5 @@
 .extraPanel details { min-width: 0; border: 1px solid var(--farm-divider); border-radius: 16px; background: var(--farm-surface); }
 .extraPanel summary { min-height: 44px; padding: 12px 16px; font-size: 15px; font-weight: 650; cursor: pointer; }
 .extraPanel details[open] summary { border-bottom: 1px solid var(--farm-divider); }
+
+.page > aside { margin-bottom: 12px; }

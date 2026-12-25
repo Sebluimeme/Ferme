@@ -20,7 +20,7 @@
     "ha:chauffage": "node --experimental-strip-types scripts/home-assistant-chauffage-bridge.mjs",
     "test:chauffage": "node --experimental-strip-types scripts/test-chauffage.mjs && node --experimental-strip-types scripts/test-heating-chart.mjs && node --experimental-strip-types scripts/test-heating-control.mjs && node scripts/test-heating-adaptive-model.mjs && node --experimental-strip-types scripts/test-room-d-control.mjs && npm run test:cendres && node --experimental-strip-types scripts/test-heating-alerts.mjs && node --experimental-strip-types scripts/test-room-d-transport.mjs && node --experimental-strip-types scripts/test-temperature-options.mjs",
     "test:cendres": "node --experimental-strip-types scripts/test-cendres.mjs",
-    "test:chauffage:ha": "python3 scripts/test-heating-ha.py",
+    "test:chauffage:ha": "python3 scripts/test-heating-ha.py && python3 scripts/test-room-d-protection.py",
     "ha:chauffage:control": "node --experimental-strip-types scripts/home-assistant-heating-control-bridge.mjs",
     "ha:chauffage:room-d": "node --experimental-strip-types scripts/home-assistant-room-d-bridge.mjs",
     "test:app-update": "node --experimental-strip-types scripts/test-app-update.mjs"

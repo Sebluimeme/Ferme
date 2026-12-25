@@ -51,7 +51,8 @@ automation:
           cut: "{{ is_state('input_boolean.ferme_room_d_cut_active', 'on') }}"
           reading_ok: >-
             {{ is_number(states('sensor.sous_station_bat_a_temperature_cuve'))
-               and state_attr('sensor.sous_station_bat_a_temperature_cuve', 'unit_of_measurement') == '°C' }}
+               and state_attr('sensor.sous_station_bat_a_temperature_cuve', 'unit_of_measurement') == '°C'
+               and 0 <= as_timestamp(now()) - as_timestamp(states.sensor.sous_station_bat_a_temperature_cuve.last_reported, 0) <= 900 }}
           temp_a: "{{ states('sensor.sous_station_bat_a_temperature_cuve') | float(0) }}"
           stop: "{{ states('input_number.ferme_room_d_stop') | float(63) }}"
           resume: "{{ states('input_number.ferme_room_d_resume') | float(66) }}"
@@ -63,7 +64,7 @@ automation:
           - conditions:
               - condition: template
                 value_template: >-
-                  {{ enabled and (not reading_ok or not limits_ok or temp_a <= stop or (cut and temp_a < resume)) }}
+                  {{ enabled and reading_ok and limits_ok and (temp_a <= stop or (cut and temp_a < resume)) }}
             sequence:
               - if:
                   - condition: template
