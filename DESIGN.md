@@ -11,6 +11,7 @@ Permettre des saisies rapides sur le terrain et rendre immédiatement lisibles l
 - Accueil : voir les rappels de reproduction disponibles, enregistrer une distribution, puis repérer les tâches urgentes. Une action dans une liste doit être utilisable au clavier et garder le nom complet de l’animal, de la tâche ou du véhicule.
 - Connexion : identifier les deux champs sans dépendre de leur contenu ; conserver l’adresse saisie après une erreur ; afficher le résultat réel de la tentative.
 - Écrans métier : une saisie enregistrée doit être vérifiable à la réouverture. Si le réseau ou la synchronisation échoue, l’état affiché doit correspondre à la conservation effective des données.
+- Dépenses : photographier plusieurs pages ou joindre un PDF, relire les valeurs proposées, choisir le type de justificatif et répartir le total entre les productions. Le document et le brouillon restent sur l’appareil jusqu’à l’enregistrement confirmé. Un état des sommes ou une dépense similaire demande une vérification explicite du double comptage.
 
 ## Choix visuels constatés
 

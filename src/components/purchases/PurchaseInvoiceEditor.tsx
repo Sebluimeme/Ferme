@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, ExternalLink, Paperclip, Plus, Tractor, Trash2, X } from "lucide-react";
+import { Camera, Check, ChevronRight, ExternalLink, FileSearch, Paperclip, Plus, Tractor, Trash2, X } from "lucide-react";
 import type { Vehicle } from "@/types/vehicle";
+import type { Transaction } from "@/types/comptabilite";
 import { KNOWN_PAYERS, normalizePayer, payerLabel, uniquePayers } from "@/lib/comptabilite-payers";
-import { invoiceToDraft, makeEmptyInvoiceDraft, parseMoneyCents, PURCHASE_TYPES, validatePurchaseInvoice, type PurchaseInvoice, type PurchaseInvoiceDraft } from "@/types/purchase-invoice";
+import { invoiceToDraft, makeEmptyInvoiceDraft, parseMoneyCents, PURCHASE_DOCUMENT_TYPES, PURCHASE_TYPES, validatePurchaseInvoice, type PurchaseInvoice, type PurchaseInvoiceDraft } from "@/types/purchase-invoice";
 import { savePurchaseInvoice } from "@/services/purchase-invoice-service";
+import { appendScanPhotos, scanPurchaseDocument, type ScanSuggestions } from "@/lib/purchase-document-scan";
 import { Button, Card, Field, Notice, Sheet, farmStyles, useBodyScrollLock, useDialogFocus, useVisualViewport } from "@/components/ui/FarmUI";
 import styles from "./PurchaseInvoiceEditor.module.css";
 
 type AllocationDraft = PurchaseInvoiceDraft["allocations"][number];
 type SavedDraft = { schema: 1; draft: PurchaseInvoiceDraft; file: File | null; updatedAt: string };
-type Props = { invoice?: PurchaseInvoice; productions: string[]; suppliers: string[]; vehicles: Vehicle[]; userId: string; onClose: () => void; onSaved: (warning?: string) => void };
+type Props = { invoice?: PurchaseInvoice; transactions: Transaction[]; productions: string[]; suppliers: string[]; vehicles: Vehicle[]; userId: string; onClose: () => void; onSaved: (warning?: string) => void };
 
 const money = (cents: number) => `${(cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const amountInput = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -63,9 +65,13 @@ async function writeDraft(key: string, record: SavedDraft | null) {
   } finally { db.close(); }
 }
 
-export default function PurchaseInvoiceEditor({ invoice, productions, suppliers, vehicles, userId, onClose, onSaved }: Props) {
+export default function PurchaseInvoiceEditor({ invoice, transactions, productions, suppliers, vehicles, userId, onClose, onSaved }: Props) {
   const [draft, setDraft] = useState<PurchaseInvoiceDraft>(() => invoice ? invoiceToDraft(invoice) : makeEmptyInvoiceDraft());
   const [file, setFile] = useState<File | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanProgress, setScanProgress] = useState("");
+  const [scanResult, setScanResult] = useState<ScanSuggestions | null>(null);
+  const [riskAcknowledged, setRiskAcknowledged] = useState(false);
   const [ready, setReady] = useState(false);
   const [recovered, setRecovered] = useState<SavedDraft | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -79,6 +85,7 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
   const viewport = useVisualViewport();
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const saveLock = useRef(false);
   const editRevision = useRef(0);
   const dirtyRef = useRef(false);
@@ -92,6 +99,13 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
   const allocatedCents = draft.allocations.reduce((sum, part) => sum + (parseMoneyCents(part.montant) || 0), 0);
   const remaining = totalCents - allocatedCents;
   const unassignedCount = draft.allocations.filter(part => part.production === "À affecter").length;
+  const similar = transactions.filter(transaction => {
+    if (transaction.operation !== "Dépenses" || transaction.id === draft.id) return false;
+    const sameReference = !!draft.reference.trim() && !!transaction.reference?.trim() && draft.reference.trim().toLocaleLowerCase("fr-FR") === transaction.reference.trim().toLocaleLowerCase("fr-FR");
+    const sameSupplier = !!draft.fournisseur.trim() && draft.fournisseur.trim().toLocaleLowerCase("fr-FR") === (transaction.fournisseur || "").trim().toLocaleLowerCase("fr-FR");
+    return sameReference || (sameSupplier && transaction.date === draft.date && Math.round(transaction.montant * 100) === totalCents && totalCents > 0);
+  });
+  const requiresRiskCheck = similar.length > 0 || draft.documentType === "etat";
   const productionOptions = Array.from(new Set([...productions.filter(Boolean), "Frais communs", "À affecter", ...draft.allocations.map(part => part.production)])).filter(Boolean);
   const sortedVehicles = useMemo(() => [...vehicles].sort((a, b) => vehicleName(a).localeCompare(vehicleName(b), "fr")), [vehicles]);
 
@@ -106,7 +120,7 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
     try { await queueWrite({ schema: 1, ...current.current, updatedAt: new Date().toISOString() }); if (revision === editRevision.current) setLocalStatus("saved"); return true; }
     catch { setLocalStatus("error"); return false; }
   };
-  const requestClose = () => { if (saveLock.current) return; if (dirty) setConfirmClose(true); else onClose(); };
+  const requestClose = () => { if (saveLock.current || scanBusy) return; if (dirty) setConfirmClose(true); else onClose(); };
   useDialogFocus(dialogRef, requestClose, busy);
   useBodyScrollLock();
 
@@ -159,7 +173,7 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
   }, [draftKey]);
 
   const markChanged = () => { editRevision.current += 1; dirtyRef.current = true; setDirty(true); setLocalStatus("saving"); };
-  const change = (next: PurchaseInvoiceDraft) => { const normalized = { ...next, payeur: normalizePayer(next.payeur) }; current.current = { ...current.current, draft: normalized }; setDraft(normalized); markChanged(); };
+  const change = (next: PurchaseInvoiceDraft) => { const normalized = { ...next, payeur: normalizePayer(next.payeur) }; current.current = { ...current.current, draft: normalized }; setDraft(normalized); setRiskAcknowledged(false); markChanged(); };
   const changeTotal = (value: string) => {
     const only = draft.allocations[0];
     const followsTotal = draft.allocations.length === 1 && (!only.montant || parseMoneyCents(only.montant) === parseMoneyCents(draft.montant));
@@ -169,7 +183,35 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
     if (!nextFile) return;
     const accepted = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/i.test(nextFile.type) || (!nextFile.type && /\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(nextFile.name));
     if (!accepted || nextFile.size === 0 || nextFile.size > 10 * 1024 * 1024) { setError(!accepted ? "Choisissez une photo JPEG, PNG, WebP, HEIC ou un PDF." : nextFile.size === 0 ? "Le justificatif choisi est vide." : "Le justificatif dépasse 10 Mo. Choisissez une photo ou un PDF plus léger."); return; }
-    current.current = { ...current.current, file: nextFile }; setFile(nextFile); markChanged(); setError(null);
+    current.current = { ...current.current, file: nextFile }; setFile(nextFile); setScanResult(null); markChanged(); setError(null);
+  };
+  const addCameraPages = async (photos: File[]) => {
+    if (!photos.length || scanBusy) return;
+    setScanBusy(true); setScanProgress("Préparation des pages…"); setError(null);
+    try { chooseFile(await appendScanPhotos(current.current.file, photos)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible d’ajouter ces pages."); }
+    finally { setScanBusy(false); setScanProgress(""); }
+  };
+  const readDocument = async () => {
+    if (!file || scanBusy) return;
+    setScanBusy(true); setScanProgress("Ouverture du document…"); setScanResult(null); setError(null);
+    try { setScanResult(await scanPurchaseDocument(file, suppliers, setScanProgress)); }
+    catch (cause) { setError(cause instanceof Error ? `Lecture impossible : ${cause.message}` : "Lecture impossible. Saisissez les informations manuellement."); }
+    finally { setScanBusy(false); setScanProgress(""); }
+  };
+  const useScanSuggestions = () => {
+    if (!scanResult) return;
+    const next = { ...draft,
+      ...(scanResult.montant ? { montant: scanResult.montant } : {}),
+      ...(scanResult.date ? { date: scanResult.date } : {}),
+      ...(scanResult.reference ? { reference: scanResult.reference } : {}),
+      ...(scanResult.fournisseur ? { fournisseur: scanResult.fournisseur } : {}),
+      ...(scanResult.documentType ? { documentType: scanResult.documentType } : {}),
+    };
+    const only = draft.allocations[0];
+    const followsTotal = draft.allocations.length === 1 && (!only.montant || parseMoneyCents(only.montant) === parseMoneyCents(draft.montant));
+    change({ ...next, allocations: followsTotal && scanResult.montant ? [{ ...only, montant: scanResult.montant }] : draft.allocations });
+    setScanResult(null);
   };
   const editAllocation = (part?: AllocationDraft) => {
     setAllocationError(null);
@@ -186,8 +228,9 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
     setAllocation(null);
   };
   const save = async () => {
-    if (saveLock.current || !ready || recovered) return;
+    if (saveLock.current || !ready || recovered || scanBusy) return;
     if (!validation.valid) { setError(validation.errors.join(" ")); return; }
+    if (requiresRiskCheck && !riskAcknowledged) { setError("Vérifiez le risque de double saisie puis cochez la confirmation avant d’enregistrer."); return; }
     if (!navigator.onLine) { setError("Vous êtes hors ligne. Le brouillon reste sur cet appareil ; reconnectez-vous puis appuyez sur Enregistrer."); await persistCurrent(); return; }
     saveLock.current = true; setBusy(true); setError(null);
     await persistCurrent();
@@ -223,33 +266,38 @@ export default function PurchaseInvoiceEditor({ invoice, productions, suppliers,
 
   if (typeof document === "undefined") return null;
   return createPortal(<div className={`${farmStyles.theme} ${styles.screen}`} style={viewport} ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="purchase-editor-title" tabIndex={-1} data-farm-dialog>
-    <header className={styles.header}><div className={styles.headerInner}><div className={styles.headerCopy}><p className={styles.eyebrow}>Ferme · Achats</p><h1 id="purchase-editor-title">{invoice ? "Modifier la facture" : "Nouvelle facture d’achat"}</h1></div><Button className={styles.close} variant="ghost" onClick={requestClose} disabled={busy} aria-label="Fermer la facture"><X aria-hidden="true" /></Button></div></header>
+    <header className={styles.header}><div className={styles.headerInner}><div className={styles.headerCopy}><p className={styles.eyebrow}>Ferme · Dépenses</p><h1 id="purchase-editor-title">{invoice ? "Modifier la dépense" : "Nouvelle dépense"}</h1></div><Button className={styles.close} variant="ghost" onClick={requestClose} disabled={busy || scanBusy} aria-label="Fermer la dépense"><X aria-hidden="true" /></Button></div></header>
     <div className={styles.body}><div className={styles.content}>
       {!ready && <p className={styles.busyMessage}>Recherche d’un brouillon sur cet appareil…</p>}
       {recovered && <Card className={styles.restoreCard}><h2 className={styles.restoreTitle}>Un brouillon vous attend</h2><p>Enregistré sur cet appareil le {new Date(recovered.updatedAt).toLocaleString("fr-FR")}{recovered.file ? ", avec son justificatif" : ""}. Aucun envoi automatique.</p><div className={styles.stack}><Button variant="primary" fullWidth onClick={() => { current.current = { draft: recovered.draft, file: recovered.file || null }; setDraft(recovered.draft); setFile(recovered.file || null); markChanged(); setRecovered(null); }}>Reprendre le brouillon</Button><Button fullWidth onClick={async () => { try { await queueWrite(null); setRecovered(null); } catch { setError("Impossible d’effacer le brouillon local. Réessayez ou reprenez-le."); } }}>Abandonner ce brouillon</Button></div></Card>}
       {!online && <Notice tone="warning">Pas de connexion. Vous pouvez préparer la facture ici ; il faudra du réseau pour l’enregistrer dans la ferme.</Notice>}
       {localStatus === "error" && <Notice tone="warning">Le stockage du brouillon sur cet appareil est indisponible. Gardez cet écran ouvert pour conserver votre saisie.</Notice>}
-      <fieldset disabled={!ready || !!recovered || busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <fieldset disabled={!ready || !!recovered || busy || scanBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <Card>
-          <label className={styles.heroLabel} htmlFor="purchase-total">Montant total de la facture</label><div className={styles.amount}><input id="purchase-total" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" value={draft.montant} onChange={event => changeTotal(event.target.value)} aria-label="Montant total de la facture en euros" /><span aria-hidden="true">€</span></div>
+          <label className={styles.heroLabel} htmlFor="purchase-total">Montant de la dépense</label><div className={styles.amount}><input id="purchase-total" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" value={draft.montant} onChange={event => changeTotal(event.target.value)} aria-label="Montant de la dépense en euros" /><span aria-hidden="true">€</span></div>
           {draft.allocations.length === 1 && <div className={styles.purchaseTitle}><Field label="Intitulé de l’achat" htmlFor="purchase-title" hint="Le nom qui apparaîtra dans la liste des coûts."><input id="purchase-title" maxLength={1000} value={draft.allocations[0].description} onChange={event => change({ ...draft, allocations: [{ ...draft.allocations[0], description: event.target.value }] })} placeholder="Ex. Boule de direction" /></Field></div>}
           <div className={styles.formGrid}><Field label="Date" htmlFor="purchase-date"><input id="purchase-date" type="date" value={draft.date} onChange={event => change({ ...draft, date: event.target.value })} /></Field><Field label="Payé par" htmlFor="purchase-payer"><select id="purchase-payer" value={normalizePayer(draft.payeur)} onChange={event => change({ ...draft, payeur: event.target.value })}>{uniquePayers([...KNOWN_PAYERS, draft.payeur]).map(value => <option key={value} value={value}>{payerLabel(value)}</option>)}</select></Field></div>
           <div style={{ marginTop: 16 }}><Field label={<>Fournisseur <span className={styles.optional}>· facultatif</span></>} htmlFor="purchase-supplier"><input id="purchase-supplier" list="purchase-known-suppliers" maxLength={240} autoComplete="off" placeholder="Nom du fournisseur" value={draft.fournisseur} onChange={event => change({ ...draft, fournisseur: event.target.value })} /><datalist id="purchase-known-suppliers">{Array.from(new Set(suppliers)).filter(Boolean).map(supplier => <option key={supplier} value={supplier} />)}</datalist></Field></div>
-          <div className={styles.attachment}><Button fullWidth onClick={() => fileRef.current?.click()}><Paperclip aria-hidden="true" />{invoice?.pieceJointe || file ? "Changer le justificatif" : "Joindre une photo ou un PDF"}</Button><input ref={fileRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif" onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ""; }} aria-label="Choisir une photo ou un PDF" />
+          <div className={styles.attachment}><div className={styles.scanActions}><Button fullWidth onClick={() => cameraRef.current?.click()}><Camera aria-hidden="true" />{file?.type === "application/pdf" ? "Ajouter une page" : "Photographier une page"}</Button><Button fullWidth onClick={() => fileRef.current?.click()}><Paperclip aria-hidden="true" />{invoice?.pieceJointe || file ? "Changer le justificatif" : "Choisir une photo ou un PDF"}</Button></div><input ref={cameraRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => { const photos = Array.from(event.target.files || []); event.target.value = ""; void addCameraPages(photos); }} aria-label="Photographier une page du justificatif" /><input ref={fileRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif" onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ""; }} aria-label="Choisir une photo ou un PDF" />
             {(file || invoice?.pieceJointe) && <div className={styles.fileRow}><span className={styles.fileName}>{file ? file.name : invoice?.pieceJointe && <a href={invoice.pieceJointe.url} target="_blank" rel="noopener noreferrer">{invoice.pieceJointe.nom}<ExternalLink aria-label="Nouvel onglet" /></a>}</span>{file && <Button className={styles.close} variant="ghost" aria-label="Retirer le justificatif choisi" onClick={() => { current.current = { ...current.current, file: null }; setFile(null); markChanged(); }}><X aria-hidden="true" /></Button>}</div>}
-            <p className={styles.note}>Facultatif · 10 Mo maximum{file && invoice?.pieceJointe ? ". L’ancien document est conservé jusqu’à confirmation du remplacement." : ""}</p>
+            {file && <Button className={styles.readAction} fullWidth onClick={() => void readDocument()}><FileSearch aria-hidden="true" />Lire le document</Button>}
+            {scanBusy && <p className={styles.note} role="status">{scanProgress || "Lecture en cours…"}</p>}
+            {scanResult && <div className={styles.scanResult} role="status"><strong>Lecture proposée · {scanResult.pages} page{scanResult.pages > 1 ? "s" : ""}</strong><p>{[scanResult.montant && `${scanResult.montant} €`, scanResult.date, scanResult.fournisseur, scanResult.reference].filter(Boolean).join(" · ") || "Aucune donnée fiable reconnue."}</p>{scanResult.warning && <Notice tone="warning">{scanResult.warning}</Notice>}<p className={styles.note}>Contrôlez le document : les chiffres lus automatiquement peuvent être erronés.</p><Button fullWidth onClick={useScanSuggestions}>Reporter ces valeurs dans le formulaire</Button></div>}
+            <p className={styles.note}>Les pages photographiées sont réunies dans un PDF. Justificatif facultatif · 10 Mo maximum. La lecture se fait sur cet appareil.{file && invoice?.pieceJointe ? " L’ancien document est conservé jusqu’à confirmation du remplacement." : ""}</p>
           </div>
+          <div className={styles.documentType}><Field label="Type de justificatif" htmlFor="purchase-document-type"><select id="purchase-document-type" value={draft.documentType || "facture"} onChange={event => change({ ...draft, documentType: event.target.value as PurchaseInvoiceDraft["documentType"] })}>{PURCHASE_DOCUMENT_TYPES.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></Field></div>
         </Card>
         <section style={{ marginTop: 24 }} aria-labelledby="purchase-allocation-heading"><div className={styles.sectionHeading}><h2 id="purchase-allocation-heading">Répartition</h2><span className={styles.muted}>{draft.allocations.length} affectation{draft.allocations.length > 1 ? "s" : ""}</span></div>
           {draft.allocations.map(part => <button key={part.id} type="button" className={styles.allocation} onClick={() => editAllocation(part)} aria-label={`Modifier l’affectation ${part.production || "À affecter"}, ${money(parseMoneyCents(part.montant) || 0)}`}><span className={styles.allocationCopy}><span className={styles.allocationTitle}>{part.production || "À affecter"}</span><span className={styles.allocationType}>{PURCHASE_TYPES.find(type => type.value === part.typeAchat)?.label || "Autre achat"}{part.description ? ` · ${part.description}` : ""}</span>{part.vehicleLabel && <span className={styles.machine}><Tractor aria-hidden="true" />{part.vehicleLabel}</span>}</span><span className={styles.allocationEnd}><strong>{money(parseMoneyCents(part.montant) || 0)}</strong><ChevronRight aria-hidden="true" /></span></button>)}
           <Button variant="ghost" fullWidth className={styles.add} onClick={() => editAllocation()}><Plus aria-hidden="true" />Ajouter une affectation</Button>
-          <div className={styles.balance}><Notice tone={totalCents > 0 && remaining === 0 && unassignedCount === 0 ? "success" : "warning"}>{totalCents > 0 && remaining === 0 ? `${money(totalCents)} répartis · Total exact${unassignedCount ? ` · ${unassignedCount} affectation${unassignedCount > 1 ? "s" : ""} à compléter` : ""}` : remaining < 0 ? `${money(-remaining)} en trop dans la répartition` : totalCents > 0 ? `${money(remaining)} à répartir` : "Indiquez le montant total de la facture."}</Notice></div>
+          <div className={styles.balance}><Notice tone={totalCents > 0 && remaining === 0 && unassignedCount === 0 ? "success" : "warning"}>{totalCents > 0 && remaining === 0 ? `${money(totalCents)} répartis · Total exact${unassignedCount ? ` · ${unassignedCount} affectation${unassignedCount > 1 ? "s" : ""} à compléter` : ""}` : remaining < 0 ? `${money(-remaining)} en trop dans la répartition` : totalCents > 0 ? `${money(remaining)} à répartir` : "Indiquez le montant de la dépense."}</Notice></div>
           <p className={styles.note}>Une facture, plusieurs usages, un seul total. « À affecter » permet de décider plus tard.</p>
         </section>
-        <details className={styles.details} style={{ marginTop: 20 }}><summary><ChevronRight aria-hidden="true" />Référence et note</summary><div className={styles.detailsBody}><Field label="Référence de la facture" htmlFor="purchase-reference"><input id="purchase-reference" maxLength={240} autoComplete="off" placeholder="Ex. F2026-0123" value={draft.reference} onChange={event => change({ ...draft, reference: event.target.value })} /></Field><Field label="Note" htmlFor="purchase-note"><textarea id="purchase-note" maxLength={4000} rows={3} value={draft.remarque} onChange={event => change({ ...draft, remarque: event.target.value })} placeholder="Une précision à garder" /></Field></div></details>
+        <details className={styles.details} style={{ marginTop: 20 }}><summary><ChevronRight aria-hidden="true" />Référence et note</summary><div className={styles.detailsBody}><Field label="Référence du document" htmlFor="purchase-reference"><input id="purchase-reference" maxLength={240} autoComplete="off" placeholder="Ex. F2026-0123" value={draft.reference} onChange={event => change({ ...draft, reference: event.target.value })} /></Field><Field label="Note" htmlFor="purchase-note"><textarea id="purchase-note" maxLength={4000} rows={3} value={draft.remarque} onChange={event => change({ ...draft, remarque: event.target.value })} placeholder="Une précision à garder" /></Field></div></details>
+        {requiresRiskCheck && <Card className={styles.riskCard}><Notice tone="warning">{similar.length ? `${similar.length} dépense${similar.length > 1 ? "s" : ""} similaire${similar.length > 1 ? "s" : ""} déjà enregistrée${similar.length > 1 ? "s" : ""}. Vérifiez la référence, la date et le montant.` : "Un état des sommes peut être suivi d’une facture ou d’un titre de recette pour la même dépense."}</Notice><label className={styles.riskCheck}><input type="checkbox" checked={riskAcknowledged} onChange={event => setRiskAcknowledged(event.target.checked)} />J’ai vérifié que cette dépense n’est pas déjà enregistrée.</label></Card>}
       </fieldset>
     </div></div>
-    <footer className={styles.footer}><div className={styles.footerInner}>{error && <div className={styles.footerError}><Notice tone="error">{error}</Notice></div>}{!error && dirty && !validation.valid && <p className={`${styles.note} ${styles.footerError}`} role="status">{validation.errors[0]}</p>}<Button fullWidth variant="primary" onClick={() => void save()} busy={busy} disabled={!ready || !!recovered || !validation.valid}><Check aria-hidden="true" />{busy ? "Enregistrement en cours…" : `Enregistrer${totalCents > 0 ? ` ${money(totalCents)}` : " la facture"}`}</Button><p className={styles.note}>{busy ? "Gardez cet écran ouvert jusqu’à la confirmation." : dirty && localStatus === "saved" ? "Brouillon conservé sur cet appareil · Aucun envoi automatique" : dirty && localStatus === "saving" ? "Conservation du brouillon…" : "Achat déjà payé · Une seule dépense dans les comptes"}</p></div></footer>
+    <footer className={styles.footer}><div className={styles.footerInner}>{error && <div className={styles.footerError}><Notice tone="error">{error}</Notice></div>}{!error && dirty && !validation.valid && <p className={`${styles.note} ${styles.footerError}`} role="status">{validation.errors[0]}</p>}<Button fullWidth variant="primary" onClick={() => void save()} busy={busy} disabled={!ready || !!recovered || !validation.valid || scanBusy || (requiresRiskCheck && !riskAcknowledged)}><Check aria-hidden="true" />{busy ? "Enregistrement en cours…" : `Enregistrer${totalCents > 0 ? ` ${money(totalCents)}` : " la dépense"}`}</Button><p className={styles.note}>{busy ? "Gardez cet écran ouvert jusqu’à la confirmation." : dirty && localStatus === "saved" ? "Brouillon conservé sur cet appareil · Aucun envoi automatique" : dirty && localStatus === "saving" ? "Conservation du brouillon…" : "Une seule dépense dans les comptes"}</p></div></footer>
     {allocation && <Sheet title={draft.allocations.some(part => part.id === allocation.id) ? "Modifier l’affectation" : "Nouvelle affectation"} description="La production et le matériel se choisissent séparément." onClose={() => setAllocation(null)} footer={<div className={styles.stack}><Button variant="primary" fullWidth onClick={commitAllocation}>Valider l’affectation</Button>{draft.allocations.some(part => part.id === allocation.id) && <Button variant="danger" fullWidth onClick={() => { change({ ...draft, allocations: draft.allocations.filter(part => part.id !== allocation.id) }); setAllocation(null); }}><Trash2 aria-hidden="true" />Retirer cette affectation</Button>}</div>}><div className={styles.sheetFields}>
       <Field label="Intitulé de l’achat" htmlFor="allocation-description"><input id="allocation-description" maxLength={1000} value={allocation.description} onChange={event => setAllocation({ ...allocation, description: event.target.value })} placeholder="Ex. Boule de direction, aliment pour porcs" /></Field>
       <Field label="Montant (€)" htmlFor="allocation-amount"><input id="allocation-amount" inputMode="decimal" autoComplete="off" value={allocation.montant} onChange={event => setAllocation({ ...allocation, montant: event.target.value })} /></Field>

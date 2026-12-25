@@ -14,7 +14,7 @@
     "test:weather": "node --experimental-strip-types scripts/test-weather-stats.mjs",
     "test:request-cache": "node --experimental-strip-types scripts/test-request-cache.mjs",
     "ha:bridge": "node --experimental-strip-types scripts/home-assistant-irrigation-bridge.mjs",
-    "test:achats": "node scripts/test-purchase-invoice.mjs && node --experimental-strip-types scripts/test-comptabilite-write-safety.mjs",
+    "test:achats": "node scripts/test-purchase-invoice.mjs && node --experimental-strip-types scripts/test-comptabilite-write-safety.mjs && node scripts/test-purchase-document-scan.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "test:aides": "node scripts/test-subsidy.mjs",
     "ha:chauffage": "node --experimental-strip-types scripts/home-assistant-chauffage-bridge.mjs",
@@ -37,11 +37,14 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.17.0",
     "next": "^16.1.6",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-is": "^19.2.7",
     "react-leaflet": "^5.0.0",
     "recharts": "^3.7.0",
+    "tesseract.js": "^7.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

@@ -10,8 +10,19 @@ export const PURCHASE_TYPES = [
   { value: "animaux", label: "Achat d’animaux", categorie: "Animaux", sousCategorie: "Cheptel" },
   { value: "semences", label: "Semences et cultures", categorie: "Charges", sousCategorie: "Semences" },
   { value: "services", label: "Services et cotisations", categorie: "Charges", sousCategorie: "Services" },
+  { value: "fermage", label: "Fermage et location", categorie: "Charges", sousCategorie: "Fermage" },
+  { value: "impots", label: "Impôts et taxes", categorie: "Charges", sousCategorie: "Impôts et taxes" },
   { value: "autre", label: "Autre achat", categorie: "Charges", sousCategorie: "Fournitures" },
 ] as const;
+
+export const PURCHASE_DOCUMENT_TYPES = [
+  { value: "facture", label: "Facture" },
+  { value: "quittance", label: "Quittance ou loyer" },
+  { value: "avis", label: "Avis ou taxe" },
+  { value: "etat", label: "État des sommes" },
+  { value: "autre", label: "Autre justificatif" },
+] as const;
+export type PurchaseDocumentType = (typeof PURCHASE_DOCUMENT_TYPES)[number]["value"];
 
 export type PurchaseType = (typeof PURCHASE_TYPES)[number]["value"];
 
@@ -34,6 +45,7 @@ export interface PurchaseInvoiceDraft {
   payeur: string;
   montant: string;
   remarque: string;
+  documentType?: PurchaseDocumentType;
   allocations: PurchaseAllocationDraft[];
   version?: number;
 }
@@ -55,6 +67,7 @@ export interface PurchaseInvoice extends Transaction {
   factureVersion: number;
   totalCentimes: number;
   reference: string;
+  documentType?: PurchaseDocumentType;
   allocations: PurchaseAllocation[];
 }
 
@@ -97,7 +110,7 @@ function localDate(): string {
 export function makeEmptyInvoiceDraft(): PurchaseInvoiceDraft {
   return {
     id: makePurchaseId(), date: localDate(), fournisseur: "", reference: "", payeur: "SY",
-    montant: "", remarque: "", version: 0,
+    montant: "", remarque: "", documentType: "facture", version: 0,
     allocations: [{ id: makePurchaseId(), production: "À affecter", typeAchat: "autre", description: "", quantite: "", montant: "" }],
   };
 }
@@ -118,6 +131,7 @@ export function validatePurchaseInvoice(draft: PurchaseInvoiceDraft): PurchaseIn
   if (!SAFE_KEY.test(draft.id)) errors.push("L’identifiant de la facture est invalide.");
   if (!validDate(draft.date)) errors.push("Choisissez une date valide.");
   if (!(KNOWN_PAYERS as readonly string[]).includes(normalizePayer(draft.payeur))) errors.push("Choisissez qui a payé la facture.");
+  if (draft.documentType && !PURCHASE_DOCUMENT_TYPES.some((type) => type.value === draft.documentType)) errors.push("Choisissez un type de justificatif valide.");
   const total = parseMoneyCents(draft.montant);
   if (total === null || total <= 0) errors.push("Le total doit être positif, avec deux décimales maximum.");
   if (draft.fournisseur.length > 240 || draft.reference.length > 240 || draft.remarque.length > 4000) {
@@ -151,14 +165,14 @@ export function validatePurchaseInvoice(draft: PurchaseInvoiceDraft): PurchaseIn
   }
   const totalCentimes = total ?? 0;
   const remainingCentimes = totalCentimes - allocatedCentimes;
-  if (total !== null && remainingCentimes !== 0) errors.push("La somme des affectations doit correspondre exactement au total de la facture.");
+  if (total !== null && remainingCentimes !== 0) errors.push("La somme des affectations doit correspondre exactement au montant de la dépense.");
   return { valid: errors.length === 0, errors, totalCentimes, allocatedCentimes, remainingCentimes };
 }
 
 export function invoiceToDraft(invoice: PurchaseInvoice): PurchaseInvoiceDraft {
   return {
     id: invoice.id, date: invoice.date, fournisseur: invoice.fournisseur || "", reference: invoice.reference || "",
-    payeur: normalizePayer(invoice.payeur), montant: (invoice.totalCentimes / 100).toFixed(2), remarque: invoice.remarque || "", version: invoice.factureVersion,
+    payeur: normalizePayer(invoice.payeur), montant: (invoice.totalCentimes / 100).toFixed(2), remarque: invoice.remarque || "", documentType: invoice.documentType || "facture", version: invoice.factureVersion,
     allocations: invoice.allocations.map((allocation) => ({
       id: allocation.id, production: allocation.production, vehicleId: allocation.vehicleId, vehicleLabel: allocation.vehicleLabel,
       typeAchat: allocation.typeAchat, description: allocation.description, quantite: allocation.quantite?.toString() || "",
@@ -195,8 +209,8 @@ export function buildPurchaseInvoice(
     date: draft.date, operation: "Dépenses", nature: "exploitation", payeur: normalizePayer(draft.payeur),
     production: sameProduction ? first.production : "Plusieurs productions",
     categorie: sameType ? mappedType.categorie : "Charges", sousCategorie: sameType ? mappedType.sousCategorie : "Achats répartis",
-    produit: allocations.length === 1 ? first.description : `Facture d’achat · ${allocations.length} affectations`,
-    reference: draft.reference.trim(), ...(draft.fournisseur.trim() ? { fournisseur: draft.fournisseur.trim() } : {}),
+    produit: allocations.length === 1 ? first.description : `Dépense · ${allocations.length} affectations`,
+    reference: draft.reference.trim(), ...(draft.documentType && draft.documentType !== "facture" ? { documentType: draft.documentType } : {}), ...(draft.fournisseur.trim() ? { fournisseur: draft.fournisseur.trim() } : {}),
     ...(draft.remarque.trim() ? { remarque: draft.remarque.trim() } : {}),
     ...(allocations.length === 1 && first.vehicleId ? { vehicleId: first.vehicleId, ...(first.vehicleLabel ? { vehicleLabel: first.vehicleLabel } : {}) } : {}),
     ...(sameType ? { typeAchat: first.typeAchat } : {}),

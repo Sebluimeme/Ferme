@@ -109,6 +109,14 @@ try {
     assert.equal(invoice.produit, "Alimentation · Frais communs");
     assert.equal(invoice.fournisseur, undefined);
   });
+  await test("fermage et taxes conservent le type de justificatif sans changer le total", () => {
+    const rent = model.buildPurchaseInvoice(draft({ documentType: "quittance", allocations: [{ id: "rent", production: "Frais communs", typeAchat: "fermage", description: "Location des terres", quantite: "", montant: "350" }] }));
+    assert.equal(rent.documentType, "quittance");
+    assert.equal(rent.totalCentimes, 35000);
+    assert.equal(model.invoiceToDraft(rent).documentType, "quittance");
+    const old = model.buildPurchaseInvoice(draft());
+    assert.equal(model.invoiceToDraft(old).documentType, "facture");
+  });
 
   await test("l’intitulé saisi identifie la facture, avec ou sans fournisseur", () => {
     const input = draft({ montant: "23", allocations: [{ ...draft().allocations[2], description: "Boule de direction", montant: "23" }] });

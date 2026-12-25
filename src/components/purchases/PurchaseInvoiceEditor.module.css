@@ -1,10 +1,10 @@
 .screen { position: fixed; inset: 0; z-index: 1100; height: 100dvh; background: var(--farm-bg); display: flex; flex-direction: column; overflow: hidden; }
-.header { flex: none; border-bottom: 1px solid var(--farm-border); background: var(--farm-surface); padding: max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left)); }
+.header { flex: none; border-bottom: 1px solid var(--farm-border); background: var(--farm-surface); padding: max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left)); }
 .headerInner { max-width: 640px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .headerCopy { min-width: 0; }
 .eyebrow { margin: 0 0 2px; color: var(--farm-muted); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .header h1 { margin: 0; color: var(--farm-text); font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.5px; }
-.close { width: 48px; padding: 10px; flex: none; }
+.close { width: 48px; padding: 8px; flex: none; }
 .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 20px max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left)); }
 .content { max-width: 600px; margin: 0 auto; }
 .content > * + * { margin-top: 20px; }
@@ -18,7 +18,7 @@
 .sectionHeading h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
 .muted { color: var(--farm-muted); font-size: 15px; }
 .optional { color: var(--farm-muted); font-weight: 400; }
-.allocation { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; text-align: left; padding: 18px; background: var(--farm-surface); color: var(--farm-text); border: 1px solid transparent; border-radius: 20px; font: inherit; min-height: 80px; cursor: pointer; }
+.allocation { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; text-align: left; padding: 16px; background: var(--farm-surface); color: var(--farm-text); border: 1px solid transparent; border-radius: 20px; font: inherit; min-height: 80px; cursor: pointer; }
 .allocation + .allocation { margin-top: 10px; }
 .allocationCopy { min-width: 0; flex: 1; }
 .allocationTitle { display: block; font-weight: 600; overflow-wrap: anywhere; }
@@ -37,6 +37,16 @@
 .details[open] summary svg { transform: rotate(90deg); }
 .detailsBody { padding: 0 0 20px; }
 .attachment { margin-top: 18px; }
+.scanActions { display: grid; gap: 8px; }
+.readAction { margin-top: 12px; }
+.scanResult { margin-top: 12px; padding: 16px; border: 1px solid var(--farm-border); border-radius: 14px; }
+.scanResult strong { display: block; color: var(--farm-text); }
+.scanResult p { margin: 8px 0; overflow-wrap: anywhere; }
+.scanResult > button { margin-top: 12px; }
+.documentType { margin-top: 18px; }
+.riskCard { margin-top: 20px; }
+.riskCheck { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; font-size: 16px; line-height: 1.4; cursor: pointer; }
+.riskCheck input { width: 24px; height: 24px; flex: none; accent-color: var(--farm-accent); }
 .fileRow { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .fileName { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 15px; color: var(--farm-text); }
 .fileName a { color: var(--farm-accent); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
