@@ -106,7 +106,7 @@ Codes `reason` : `control_disabled`, `calibration_required`, `legacy_conflict`, 
 
 ## Application et droits existants
 
-Le relais `scripts/home-assistant-heating-control-bridge.mjs` lit lui-même la configuration et l'état Home Assistant ; il appelle exclusivement le script de configuration. Il n'utilise jamais un statut ou reçu Firebase pour autoriser un mouvement. Le drapeau d'activation matériel reste local à Home Assistant.
+Le relais `scripts/home-assistant-heating-control-bridge.mjs`, exécuté dans l’extension locale Ferme Bridge sur Home Assistant OS, lit lui-même la configuration et l’état Home Assistant ; il appelle exclusivement le script de configuration. Il n'utilise jamais un statut ou reçu Firebase pour autoriser un mouvement. Le drapeau d'activation matériel reste local à Home Assistant.
 
 Les deux propriétaires autorisés disposent déjà de droits Firebase larges. `requestedBy` est une information déclarative dans ce modèle partagé, pas une nouvelle preuve d'identité ni une séparation de rôles. Cette évolution ne modifie pas les règles de base de données, ni les droits sur les autres fonctions de la ferme.
 

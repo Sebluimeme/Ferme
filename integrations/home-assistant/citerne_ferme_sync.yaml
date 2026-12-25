@@ -1,0 +1,62 @@
+rest_command:
+  sync_citerne_ferme:
+    url: "https://ferme-five.vercel.app/api/home-assistant/citerne"
+    method: POST
+    headers:
+      authorization: !secret citerne_sync_authorization
+    content_type: "application/json"
+    payload: "{{ payload | to_json }}"
+
+  sync_citerne_ferme_2:
+    url: "https://ferme-five.vercel.app/api/home-assistant/citerne/2"
+    method: POST
+    headers:
+      authorization: !secret citerne_sync_authorization
+    content_type: "application/json"
+    payload: "{{ payload | to_json }}"
+
+automation:
+  - id: sync_citerne_1_vers_ferme
+    alias: "Citerne 1 — synchroniser vers Ferme"
+    description: "Envoie la dernière trame MQTT vers l'application Ferme via le relais sécurisé."
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: mqtt
+        topic: "citerne/1/etat"
+    actions:
+      - action: rest_command.sync_citerne_ferme
+        data:
+          payload: "{{ trigger.payload_json }}"
+
+  - id: sync_citerne_2_vers_ferme
+    alias: "Citerne 2 — synchroniser vers Ferme"
+    description: "Envoie la trame MQTT et rattrape chaque heure un éventuel message manqué, depuis Home Assistant."
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: mqtt
+        topic: "citerne/2/etat"
+      - trigger: time_pattern
+        hours: /1
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ (trigger is defined and trigger.platform == 'mqtt' and trigger.payload_json is mapping and trigger.payload_json.get('niveau') is not none)
+             or is_number(states('sensor.citerne_2_eau_potable_niveau')) }}
+    actions:
+      - variables:
+          payload_citerne_2: >-
+            {{ trigger.payload_json if trigger is defined and trigger.platform == 'mqtt' and trigger.payload_json is mapping and trigger.payload_json.get('niveau') is not none
+               else {'niveau': states('sensor.citerne_2_eau_potable_niveau'),
+                     'volume': states('sensor.citerne_2_eau_potable_volume_disponible'),
+                     'hauteur': states('sensor.citerne_2_eau_potable_hauteur_d_eau'),
+                     'distance': states('sensor.citerne_2_eau_potable_distance_capteur'),
+                     'debit': -1 if states('sensor.citerne_2_eau_potable_debit') in ['unknown', 'unavailable', 'none', ''] else states('sensor.citerne_2_eau_potable_debit'),
+                     'batterie': states('sensor.citerne_2_eau_potable_batterie'),
+                     'batterie_voltage': states('sensor.citerne_2_eau_potable_tension_batterie'),
+                     'rssi': states('sensor.citerne_2_eau_potable_rssi'),
+                     'snr': states('sensor.citerne_2_eau_potable_snr')} }}
+      - action: rest_command.sync_citerne_ferme_2
+        data:
+          payload: "{{ payload_citerne_2 }}"

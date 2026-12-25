@@ -1,0 +1,14 @@
+name: Ferme Bridge
+slug: ferme_bridge
+version: "1.0.1"
+description: Relais Firebase et Home Assistant pour Ferme, sur l'appareil Home Assistant.
+arch:
+  - amd64
+startup: services
+boot: auto
+init: false
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: true
+    path: /homeassistant

@@ -3,7 +3,7 @@
  * Bridge gratuit Ferme ↔ Home Assistant.
  *
  * Flux :
- * - lit Home Assistant depuis le réseau local/Tailscale ;
+ * - lit Home Assistant via son API locale (extension Ferme Bridge sur HA OS) ;
  * - publie l'état dans Firebase Realtime Database : irrigation-ha/status/current ;
  * - écoute les commandes Firebase : irrigation-ha/commands ;
  * - exécute uniquement une allowlist d'actions Home Assistant ;
@@ -31,7 +31,7 @@
  * pas explicitement mode="executable").
  *
  * Collecte météo (indépendante de la page /meteo) :
- * - Ce bridge tourne en continu comme service systemd (ferme-ha-bridge),
+ * - Ce bridge tourne en continu dans l’extension Ferme Bridge sur Home Assistant,
  *   donc c'est ici — pas dans un navigateur — que la météo doit être
  *   collectée pour ne jamais dépendre d'un onglet /meteo ouvert.
  * - Toutes les WEATHER_BRIDGE_POLL_MS (def. 5 min), interroge Weather
@@ -58,7 +58,7 @@ import {
   orderByChild,
   startAt,
 } from "firebase/database";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -170,7 +170,7 @@ function firebaseKey(entityId) {
 
 function readEnv() {
   const env = {};
-  const content = readFileSync(envPath, "utf8");
+  const content = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
   for (const rawLine of content.split("\n")) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -180,7 +180,7 @@ function readEnv() {
     const value = line.slice(idx + 1).trim().replace(/^['"]|['"]$/g, "");
     env[key] = value;
   }
-  return env;
+  return { ...env, ...process.env };
 }
 
 function requireEnv(env, key) {
@@ -871,7 +871,7 @@ async function initAutoSchedule() {
 /**
  * Interroge Weather Underground et écrit le relevé dans weather-readings/{id}.
  * Ne dépend d'aucune page ouverte : ce bridge tourne en continu (service
- * systemd ferme-ha-bridge), c'est donc la source d'alimentation primaire.
+ * extension Ferme Bridge), c'est donc la source d'alimentation primaire.
  * La page /meteo garde son propre import (bouton + auto-refresh visible)
  * comme déclencheur secondaire, mais l'application n'en dépend plus.
  */
