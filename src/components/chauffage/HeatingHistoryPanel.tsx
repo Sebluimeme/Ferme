@@ -28,6 +28,7 @@ const labels: Record<HeatingHistoryKey, { title: string; description: string }> 
   woodBoiler: { title: "Chaudière bois · D", description: "Évolution de la température mesurée" },
   fuelSetpoint: { title: "Chaudière fioul · B", description: "Historique des consignes enregistrées" },
   servo: { title: "Servomoteur fioul · B", description: "Évolution de la position rapportée" },
+  roomD: { title: "Température ambiante · bâtiment D", description: "Évolution de la température relevée par le thermostat Meross" },
 };
 const presets = [{ label: "6 h", span: 6 * 3_600_000 }, { label: "24 h", span: 86_400_000 }, { label: "7 j", span: 7 * 86_400_000 }, { label: "30 j", span: HEATING_CHART_MAX_SPAN }];
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });

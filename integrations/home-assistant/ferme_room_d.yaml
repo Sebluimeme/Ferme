@@ -1,0 +1,135 @@
+# Protection autonome du thermostat Meross D selon la température du ballon A.
+# Les réglages sont conservés par Home Assistant. Désactivée à la création.
+input_boolean:
+  ferme_room_d_protection_enabled:
+    name: Ferme D — protéger le ballon A
+    icon: mdi:shield-thermometer
+  ferme_room_d_cut_active:
+    name: Ferme D — coupure de protection active
+    icon: mdi:radiator-off
+input_number:
+  ferme_room_d_stop:
+    name: Ferme D — couper sous
+    min: 35
+    max: 75
+    step: 1
+    unit_of_measurement: °C
+    mode: box
+  ferme_room_d_resume:
+    name: Ferme D — reprendre à
+    min: 36
+    max: 80
+    step: 1
+    unit_of_measurement: °C
+    mode: box
+input_text:
+  ferme_room_d_restore:
+    name: Ferme D — état avant coupure
+    max: 255
+
+automation:
+  - id: ferme_room_d_protection
+    alias: Ferme D — protection autonome du ballon A
+    description: Coupe Meross D sous le seuil bas et restaure son état au seuil haut, sans ordinateur.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: /1
+      - trigger: state
+        entity_id:
+          - sensor.sous_station_bat_a_temperature_cuve
+          - climate.smart_thermostat_2308108824334860120148e1e9d6496e
+          - input_boolean.ferme_room_d_protection_enabled
+          - input_number.ferme_room_d_stop
+          - input_number.ferme_room_d_resume
+    actions:
+      - variables:
+          heating: climate.smart_thermostat_2308108824334860120148e1e9d6496e
+          sensor: sensor.sous_station_bat_a_temperature_cuve
+          enabled: "{{ is_state('input_boolean.ferme_room_d_protection_enabled', 'on') }}"
+          cut: "{{ is_state('input_boolean.ferme_room_d_cut_active', 'on') }}"
+          reading_ok: >-
+            {{ is_number(states('sensor.sous_station_bat_a_temperature_cuve'))
+               and state_attr('sensor.sous_station_bat_a_temperature_cuve', 'unit_of_measurement') == '°C'
+               and 0 <= as_timestamp(now()) - as_timestamp(states.sensor.sous_station_bat_a_temperature_cuve.last_reported, 0) <= 900 }}
+          temp_a: "{{ states('sensor.sous_station_bat_a_temperature_cuve') | float(0) }}"
+          stop: "{{ states('input_number.ferme_room_d_stop') | float(63) }}"
+          resume: "{{ states('input_number.ferme_room_d_resume') | float(66) }}"
+          limits_ok: >-
+            {{ 35 <= states('input_number.ferme_room_d_stop') | float(0) <= 75
+               and states('input_number.ferme_room_d_stop') | float(0) + 1 <= states('input_number.ferme_room_d_resume') | float(0)
+               and states('input_number.ferme_room_d_resume') | float(0) <= 80 }}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ enabled and reading_ok and limits_ok and (temp_a <= stop or (cut and temp_a < resume)) }}
+            sequence:
+              - if:
+                  - condition: template
+                    value_template: "{{ not cut }}"
+                then:
+                  - action: input_text.set_value
+                    target:
+                      entity_id: input_text.ferme_room_d_restore
+                    data:
+                      value: >-
+                        {{ {'heat': states(heating) not in ['off', 'unavailable', 'unknown'],
+                            'preset': state_attr(heating, 'preset_mode'),
+                            'target': state_attr(heating, 'temperature')} | to_json }}
+                  - action: input_boolean.turn_on
+                    target:
+                      entity_id: input_boolean.ferme_room_d_cut_active
+              - if:
+                  - condition: template
+                    value_template: "{{ not is_state(heating, 'off') and not is_state(heating, 'unavailable') }}"
+                then:
+                  - action: climate.set_hvac_mode
+                    target:
+                      entity_id: climate.smart_thermostat_2308108824334860120148e1e9d6496e
+                    data:
+                      hvac_mode: "off"
+          - conditions:
+              - condition: template
+                value_template: "{{ cut and (not enabled or (reading_ok and limits_ok and temp_a >= resume)) }}"
+            sequence:
+              - variables:
+                  previous: >-
+                    {{ states('input_text.ferme_room_d_restore') | from_json({}) }}
+              - if:
+                  - condition: template
+                    value_template: "{{ previous is mapping and previous.get('heat') == true }}"
+                then:
+                  - action: climate.set_hvac_mode
+                    target:
+                      entity_id: climate.smart_thermostat_2308108824334860120148e1e9d6496e
+                    data:
+                      hvac_mode: heat
+                  - if:
+                      - condition: template
+                        value_template: "{{ previous.get('preset') in ['auto', 'custom', 'comfort', 'sleep', 'away'] }}"
+                    then:
+                      - action: climate.set_preset_mode
+                        target:
+                          entity_id: climate.smart_thermostat_2308108824334860120148e1e9d6496e
+                        data:
+                          preset_mode: "{{ previous.get('preset') }}"
+                  - if:
+                      - condition: template
+                        value_template: >-
+                          {{ previous.get('preset') != 'auto' and is_number(previous.get('target')) }}
+                    then:
+                      - action: climate.set_temperature
+                        target:
+                          entity_id: climate.smart_thermostat_2308108824334860120148e1e9d6496e
+                        data:
+                          temperature: "{{ previous.get('target') | float }}"
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.ferme_room_d_cut_active
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.ferme_room_d_restore
+                data:
+                  value: "{}"

@@ -9,6 +9,8 @@ export const HEATING_ENTITY_IDS = {
   fuelSetpoint: "climate.chaudiere_fioul",
   servo: "sensor.batiment_b_position_servo_ballon_b",
   woodFault: "binary_sensor.esphome_web_61063e_d_faut_chaudi_re",
+  roomD: "climate.smart_thermostat_2308108824334860120148e1e9d6496e",
+  roomDSetpoint: "climate.smart_thermostat_2308108824334860120148e1e9d6496e",
 } as const;
 
 export type HeatingEntityKey = keyof typeof HEATING_ENTITY_IDS;
@@ -23,6 +25,8 @@ export interface HeatingEntity {
     unit_of_measurement?: string;
     temperature_unit?: string;
     temperature?: number | string;
+    current_temperature?: number | string;
+    preset_mode?: string;
     transmitted_at?: string;
   };
   last_reported?: string;
@@ -65,6 +69,7 @@ export interface ChauffageStatus {
   errorCode?: HeatingSourceError;
   measurements: Record<"tankA" | "tankB" | "tankD" | "woodBoiler", HeatingMetric>;
   fuel: { setpoint: HeatingMetric; mode: string | null; source: "transmitted" | "legacy" | "unknown" };
+  roomD: { temperature: HeatingMetric; setpoint: HeatingMetric; mode: "manual" | "automatic" | null; hvacState: string | null };
   diagnostics: { servo: HeatingMetric; woodFault: boolean | null };
   hasData: boolean;
 }
@@ -99,6 +104,10 @@ export function selectHeatingEntities(states: unknown): HeatingSnapshot["entitie
       if (typeof raw.attributes.temperature === "string" || typeof raw.attributes.temperature === "number") {
         attributes.temperature = raw.attributes.temperature;
       }
+      if (typeof raw.attributes.current_temperature === "string" || typeof raw.attributes.current_temperature === "number") {
+        attributes.current_temperature = raw.attributes.current_temperature;
+      }
+      if (typeof raw.attributes.preset_mode === "string") attributes.preset_mode = raw.attributes.preset_mode;
     }
     const entity: HeatingEntity = { entity_id: String(raw.entity_id), state: raw.state, attributes };
     for (const field of ["last_reported", "last_updated", "last_changed"] as const) {
@@ -162,7 +171,7 @@ function metric(
   entity: HeatingEntity | undefined,
   label: string,
   nowMs: number,
-  options: { setpoint?: boolean; percentage?: boolean } = {},
+  options: { setpoint?: boolean; percentage?: boolean; roomTemperature?: boolean } = {},
 ): HeatingMetric {
   const unit = options.percentage ? "%" : "°C";
   const transmitted = options.setpoint && entity?.entity_id === HEATING_TRANSMITTED_ENTITY_ID;
@@ -174,14 +183,15 @@ function metric(
     availability: entity ? "unavailable" : "missing", label,
   };
   if (!entity || UNAVAILABLE.has(entity.state.trim().toLowerCase())) return base;
-  const rawValue = options.setpoint && !transmitted ? entity.attributes.temperature : entity.state;
+  const rawValue = options.roomTemperature ? entity.attributes.current_temperature
+    : options.setpoint && !transmitted ? entity.attributes.temperature : entity.state;
   const value = numberValue(rawValue);
   // HA climate entities do not usually carry a unit. This installation uses °C;
   // an explicit different unit is rejected rather than silently relabelled.
   const sourceUnit = entity.attributes.temperature_unit ?? entity.attributes.unit_of_measurement;
   const supportedUnit = options.percentage
     ? sourceUnit === "%"
-    : sourceUnit === "°C" || sourceUnit === "C" || (options.setpoint && !transmitted && sourceUnit === undefined);
+    : sourceUnit === "°C" || sourceUnit === "C" || ((options.setpoint && !transmitted || options.roomTemperature) && sourceUnit === undefined);
   if (value === null || !reportedAt || !supportedUnit || (options.percentage && (value < 0 || value > 100))) {
     return { ...base, availability: "invalid" };
   }
@@ -193,11 +203,11 @@ function metric(
 }
 
 
-export const HEATING_METRIC_KEYS = ["tankA", "tankB", "tankD", "woodBoiler", "fuelSetpoint", "servo"] as const;
+export const HEATING_METRIC_KEYS = ["tankA", "tankB", "tankD", "woodBoiler", "fuelSetpoint", "servo", "roomD", "roomDSetpoint"] as const;
 export type HeatingMetricKey = typeof HEATING_METRIC_KEYS[number];
 
 function metricOptions(key: HeatingMetricKey) {
-  return { setpoint: key === "fuelSetpoint", percentage: key === "servo" };
+  return { setpoint: key === "fuelSetpoint" || key === "roomDSetpoint", percentage: key === "servo", roomTemperature: key === "roomD" };
 }
 
 /** Never promote malformed values, unknown units or untrustworthy dates to a last-good observation. */
@@ -221,7 +231,7 @@ export function mergeHeatingLastValid(
 
 function retainedMetric(
   entity: HeatingEntity | undefined, retained: HeatingEntity | undefined, label: string,
-  nowMs: number, options: { setpoint?: boolean; percentage?: boolean } = {},
+  nowMs: number, options: { setpoint?: boolean; percentage?: boolean; roomTemperature?: boolean } = {},
 ): HeatingMetric {
   const current = metric(entity, label, nowMs, options);
   // A new controller with no transmission yet must not inherit the old thermostat's setpoint.
@@ -242,6 +252,7 @@ export function normalizeHeatingSnapshot(raw: unknown, nowMs = Date.now()): Chau
   const entities = selectHeatingEntities(snapshot?.entities);
   const lastValid = mergeHeatingLastValid(snapshot?.lastValid, {}, {}, nowMs);
   const fuelEntity = entities.fuelSetpoint;
+  const roomDEntity = entities.roomD;
   const checkedAt = validTimestamp(snapshot?.checkedAt, nowMs);
   const lastSuccessfulAt = validTimestamp(snapshot?.lastSuccessfulAt, nowMs);
   const fault = entities.woodFault?.state;
@@ -261,6 +272,15 @@ export function normalizeHeatingSnapshot(raw: unknown, nowMs = Date.now()): Chau
       setpoint: retainedMetric(fuelEntity, lastValid.fuelSetpoint, fuelEntity?.entity_id === HEATING_TRANSMITTED_ENTITY_ID ? "Dernière consigne transmise via API" : "Ancien réglage mémorisé", nowMs, { setpoint: true }),
       mode: fuelEntity?.entity_id === HEATING_ENTITY_IDS.fuelSetpoint && !UNAVAILABLE.has(fuelEntity.state.trim().toLowerCase()) ? fuelEntity.state : null,
       source: fuelEntity?.entity_id === HEATING_TRANSMITTED_ENTITY_ID ? "transmitted" : fuelEntity?.entity_id === HEATING_ENTITY_IDS.fuelSetpoint ? "legacy" : "unknown",
+    },
+    roomD: {
+      temperature: retainedMetric(roomDEntity, lastValid.roomD, "Température ambiante du bâtiment D", nowMs, { roomTemperature: true }),
+      setpoint: retainedMetric(entities.roomDSetpoint, lastValid.roomDSetpoint, "Consigne du thermostat du bâtiment D", nowMs, { setpoint: true }),
+      mode: roomDEntity && !UNAVAILABLE.has(roomDEntity.state.trim().toLowerCase())
+        ? roomDEntity.attributes.preset_mode === "auto" ? "automatic"
+          : roomDEntity.attributes.preset_mode ? "manual" : null
+        : null,
+      hvacState: roomDEntity && !UNAVAILABLE.has(roomDEntity.state.trim().toLowerCase()) ? roomDEntity.state : null,
     },
     diagnostics: {
       servo: retainedMetric(entities.servo, lastValid.servo, "Position du servomoteur", nowMs, { percentage: true }),

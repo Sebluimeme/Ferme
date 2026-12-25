@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AppVersionTracker } from '../src/lib/app-update.ts';
+import { getDeploymentVersion } from '../src/lib/deployment-version.ts';
 
 const consultation = Object.freeze({ pathname: '/chauffage', online: true, visible: true,
   dialogOpen: false, formPresent: false, fieldActive: false, hasDraft: false, busy: false, interacting: false });
@@ -113,4 +114,21 @@ test('malformed responses do not erase a known mismatch, while a verified rollba
   tracker.observe('bundle-A');
   assert.equal(tracker.hasPendingUpdate(), false);
   assert.equal(tracker.consumeReload(consultation), false);
+});
+
+
+test('CLI deployments expose a distinct version and reload an older dashboard', () => {
+  const previous = getDeploymentVersion({ VERCEL_DEPLOYMENT_ID: 'dpl-previous' });
+  const current = getDeploymentVersion({ VERCEL_DEPLOYMENT_ID: 'dpl-current' });
+  const tracker = new AppVersionTracker(previous);
+  assert.equal(tracker.observe(current), true);
+  assert.equal(tracker.consumeReload({ ...consultation, pathname: '/' }), true);
+});
+
+test('deployment URL, Git SHA and explicit version remain usable fallbacks', () => {
+  assert.equal(getDeploymentVersion({ VERCEL_URL: 'ferme-unique.vercel.app' }), 'ferme-unique.vercel.app');
+  assert.equal(getDeploymentVersion({ VERCEL_GIT_COMMIT_SHA: 'abc123' }), 'abc123');
+  assert.equal(getDeploymentVersion({ NEXT_PUBLIC_APP_VERSION: 'publish-123' }), 'publish-123');
+  assert.equal(getDeploymentVersion({ NEXT_PUBLIC_APP_VERSION: 'publish-123', VERCEL_DEPLOYMENT_ID: 'dpl-456' }), 'dpl-456');
+  assert.equal(getDeploymentVersion({}), 'local');
 });

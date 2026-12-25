@@ -1,0 +1,7 @@
+{
+  "name": "ferme-home-assistant-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "firebase": "12.9.0" }
+}

@@ -1,4 +1,8 @@
 .card { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; padding: 16px; border: 1px solid var(--farm-divider); border-radius: 18px; background: var(--farm-input); }
+.settingsTrigger { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--farm-border); border-radius: 12px; background: var(--farm-surface); color: var(--farm-accent); cursor: pointer; }
+.settingsTrigger svg { width: 21px; height: 21px; }
+.settingsTrigger:hover { background: var(--farm-input); }
+.settingsTrigger:focus-visible { outline: 3px solid var(--farm-accent); outline-offset: 2px; }
 .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .header h3 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 700; letter-spacing: -.25px; }
 .modeBadge { padding: 4px 9px; border-radius: 8px; background: var(--farm-surface); color: var(--farm-text); font-size: 13px; line-height: 1.4; font-weight: 600; }
@@ -12,7 +16,6 @@
 .deliveryTarget strong { color: var(--farm-accent); }
 .deliveryState, .connection { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--farm-muted); }
 .deliveryState svg, .connection svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
-.result { margin: 0; color: var(--farm-accent); font-size: 14px; line-height: 1.5; }
 .feedback { margin: 0; font-size: 13px; line-height: 1.45; color: var(--farm-muted); }
 .calculation { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .proposal { padding: 14px; border: 1px solid var(--farm-divider); border-radius: 14px; }
@@ -34,12 +37,9 @@
 .modeChoice button { min-width: 0; min-height: 48px; padding: 10px 6px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--farm-muted); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.3; cursor: pointer; }
 .modeChoice .selectedMode { background: var(--farm-surface); color: var(--farm-text); border-color: var(--farm-divider); }
 .modeChoice button:disabled { opacity: .65; cursor: default; }
-.stepper { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 10px; }
-.stepper > button { width: 52px; height: 56px; padding: 10px; }
+.stepper { display: block; }
 .temperatureInput { position: relative; min-width: 0; }
-.stepper .temperatureInput input { min-height: 64px; padding: 10px 38px 10px 12px; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
-.temperatureInput input::-webkit-inner-spin-button, .temperatureInput input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.temperatureInput > span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--farm-muted); font-size: 20px; pointer-events: none; }
+.stepper .temperatureInput select { min-height: 64px; padding: 10px 12px; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; width: 100%; }
 .inputHint { margin: 9px 0 0; color: var(--farm-muted); font-size: 14px; line-height: 1.5; }
 .automaticExplanation { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 14px; background: var(--farm-input); }
 .automaticExplanation > svg { width: 21px; height: 21px; flex: none; color: var(--farm-accent); margin-top: 1px; }
@@ -56,6 +56,5 @@
 .thresholds > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .thresholds dt { font-size: 14px; line-height: 1.4; }
 .thresholds dd { flex: none; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.footer p { margin: 8px 0 0; color: var(--farm-muted); font-size: 13px; line-height: 1.4; text-align: center; }
-@media (max-width: 360px) { .card { padding: 12px; } .targets { column-gap: 10px; } .lastTransmission { padding-left: 10px; } .targets strong { font-size: 25px; } .stepper { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; } .stepper > button { width: 48px; } }
+@media (max-width: 360px) { .card { padding: 12px; } .targets { column-gap: 10px; } .lastTransmission { padding-left: 10px; } .targets strong { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { .details summary svg { transition: none; } }

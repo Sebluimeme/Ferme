@@ -50,6 +50,24 @@ await test("Mapping A/B/D exact, y compris température bois distincte du ballon
   assert.equal(formatHeatingValue(status.measurements.tankA), "41,2 °C");
 });
 
+await test("Thermostat Meross D : température ambiante, consigne et mode restent distincts du ballon D", () => {
+  const climate = sensor("roomD", "heat", 60_000, { current_temperature: 6.8, temperature: 9, preset_mode: "custom" });
+  const state = snapshot([climate, sensor("tankD", "73.8")]);
+  const status = normalizeHeatingSnapshot(state, now);
+  assert.equal(status.roomD.temperature.value, 6.8);
+  assert.equal(status.roomD.setpoint.value, 9);
+  assert.equal(status.roomD.mode, "manual");
+  assert.equal(status.measurements.tankD.value, 73.8);
+  const history = heatingHistoryUpdates(state);
+  assert.ok(Object.entries(history).some(([path, point]) => path.startsWith("roomD/") && point.value === 6.8));
+  assert.ok(!Object.keys(history).some(path => path.startsWith("roomDSetpoint/")));
+  const auto = normalizeHeatingSnapshot(snapshot([{ ...climate, attributes: { ...climate.attributes, preset_mode: "auto" } }]), now);
+  assert.equal(auto.roomD.mode, "automatic");
+  const missing = normalizeHeatingSnapshot(snapshot([sensor("roomD", "unavailable", 0, { current_temperature: 6.8, temperature: 9, preset_mode: "auto" })]), now);
+  assert.equal(missing.roomD.temperature.value, null);
+  assert.equal(missing.roomD.mode, null);
+});
+
 await test("Unavailable n'est jamais transformé en zéro ni en ancienne température courante", () => {
   const status = normalizeHeatingSnapshot(snapshot([sensor("tankD", "unavailable", 8 * 24 * 60 * 60_000)]), now);
   assert.equal(status.measurements.tankD.value, null);
@@ -352,7 +370,7 @@ await test("Une coupure produit un gap, pas des températures maintenues artific
 await test("Coupure réseau globale : un gap par série, une seule fois", () => {
   const first = snapshot([sensor("tankA", "41")]);
   const outage = heatingFailureSnapshot(first, iso(), "ha-unreachable");
-  assert.equal(Object.values(heatingHistoryUpdates(outage, first)).length, 6);
+  assert.equal(Object.values(heatingHistoryUpdates(outage, first)).length, 7);
   const again = heatingFailureSnapshot(outage, iso(-30_000), "ha-unreachable");
   assert.equal(Object.keys(heatingHistoryUpdates(again, outage)).length, 0);
 });
@@ -402,13 +420,13 @@ await test("Recorder refuse une unité incorrecte et une observation postérieur
   assert.equal(Object.values(imported.updates).some((p)=>p.kind==="measurement"),false);
 });
 
-await test("Historique Home Assistant : GET seulement, six entités ciblées et sept jours maximum", async () => {
+await test("Historique Home Assistant : GET seulement, sept entités ciblées et sept jours maximum", async () => {
   const calls=[];
   const read = createHeatingHaHistoryReader({baseUrl:"http://ha.test:8123",token:"test",fetchImpl:async(url,init)=>{calls.push({url:new URL(url),init});return ok([]);}});
   await read(now-86_400_000,now);
   assert.equal(calls[0].init.method,"GET");
   assert.equal(calls[0].init.body,undefined);
-  assert.equal(calls[0].url.searchParams.get("filter_entity_id").split(",").length,7);
+  assert.equal(calls[0].url.searchParams.get("filter_entity_id").split(",").length,8);
   assert.equal(calls[0].url.searchParams.has("minimal_response"),false);
   await assert.rejects(read(now-8*86_400_000,now),/invalid-history-range/);
   assert.deepEqual(parseHeatingRelayArgs(["--once","--backfill-days","7"]),{once:true,backfillDays:7});

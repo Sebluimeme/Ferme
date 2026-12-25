@@ -1,12 +1,12 @@
 import {
-  HEATING_ENTITY_IDS, HEATING_METRIC_KEYS, normalizeHeatingSnapshot, selectHeatingEntities,
+  HEATING_ENTITY_IDS, normalizeHeatingSnapshot, selectHeatingEntities,
   mergeHeatingLastValid, HEATING_TRANSMITTED_ENTITY_ID,
 } from "./chauffage.ts";
-import type { HeatingMetric, HeatingMetricKey, HeatingSnapshot } from "./chauffage.ts";
+import type { HeatingMetric, HeatingSnapshot } from "./chauffage.ts";
 
 export const HEATING_HISTORY_PATH = "chauffage-ha/history";
-export const HEATING_HISTORY_KEYS = HEATING_METRIC_KEYS;
-export type HeatingHistoryKey = HeatingMetricKey;
+export const HEATING_HISTORY_KEYS = ["tankA", "tankB", "tankD", "woodBoiler", "fuelSetpoint", "servo", "roomD"] as const;
+export type HeatingHistoryKey = typeof HEATING_HISTORY_KEYS[number];
 export interface HeatingHistoryPoint { at: number; value: number | null; kind: "measurement" | "gap" }
 export type HeatingHistoryUpdates = Record<string, HeatingHistoryPoint>;
 
@@ -66,7 +66,7 @@ export function mergeHeatingHistoryUpdates(target: HeatingHistoryUpdates, incomi
 
 function metrics(snapshot: HeatingSnapshot) {
   const status = normalizeHeatingSnapshot(snapshot, Date.parse(snapshot.checkedAt));
-  return { ...status.measurements, fuelSetpoint: status.fuel.setpoint, servo: status.diagnostics.servo };
+  return { ...status.measurements, fuelSetpoint: status.fuel.setpoint, servo: status.diagnostics.servo, roomD: status.roomD.temperature };
 }
 
 function genuine(metric: HeatingMetric): boolean {

@@ -1,0 +1,11 @@
+.card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--farm-divider); border-radius: 18px; background: var(--farm-input); }
+.header { display: flex; justify-content: space-between; gap: 12px; color: var(--farm-accent); }
+.header h3 { margin: 0; color: var(--farm-text); font-size: 17px; }
+.header p, .muted { margin: 5px 0 0; color: var(--farm-muted); font-size: 14px; line-height: 1.45; }
+.header svg { flex: none; width: 21px; height: 21px; }
+.switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; }
+.switch input { width: 20px; height: 20px; accent-color: var(--farm-accent); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stepper { overflow: hidden; border: 1px solid var(--farm-divider); border-radius: 14px; background: var(--farm-input); }
+.card .stepper select { min-width: 0; width: 100%; min-height: 58px; border: 0; border-radius: 0; text-align: center; background: transparent; }
+@media (max-width: 430px) { .grid { grid-template-columns: 1fr; } }
