@@ -1,5 +1,5 @@
 /** A version belongs to this loaded page, never to shared browser storage. */
-const SAFE_AUTO_RELOAD_PATHS = new Set(["/", "/eau", "/chauffage"]);
+const SAFE_AUTO_RELOAD_PATHS = new Set(["/", "/eau", "/chauffage", "/couts"]);
 
 function knownVersion(value: unknown): string | null {
   if (typeof value !== "string") return null;

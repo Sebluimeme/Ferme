@@ -41,7 +41,11 @@ export default function RegisterSW({ loadedVersion }: { loadedVersion: string | 
         visible: document.visibilityState === "visible",
         dialogOpen: visibleMatch(DIALOG_SELECTOR),
         // Includes inline settings without a <form>, as on the water page.
-        formPresent: visibleMatch(`form, ${FIELD_SELECTOR}`),
+        // The costs page has an always-visible search box, even while idle.
+        // Edited search text is still protected by fieldActive and hasDraft.
+        formPresent: window.location.pathname === "/couts"
+          ? visibleMatch('form, textarea, select, [contenteditable]:not([contenteditable="false"]), input:not([type="hidden"]):not([aria-label="Rechercher une écriture"])')
+          : visibleMatch(`form, ${FIELD_SELECTOR}`),
         fieldActive: document.activeElement instanceof Element && !!document.activeElement.closest(FIELD_SELECTOR),
         hasDraft: editedFields.size > 0,
         busy: visibleMatch('[aria-busy="true"], [data-update-busy="true"]'),

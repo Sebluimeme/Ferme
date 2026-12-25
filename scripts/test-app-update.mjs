@@ -29,7 +29,7 @@ test('a blocked check never consumes the mismatch: unknown page then consultatio
 });
 
 test('only exact consultation paths can reload; nested forms remain excluded', () => {
-  for (const pathname of ['/', '/eau', '/chauffage']) {
+  for (const pathname of ['/', '/eau', '/chauffage', '/couts']) {
     assert.equal(outdated().consumeReload({ ...consultation, pathname }), true, pathname);
   }
   for (const pathname of ['/achats', '/chauffage/nouveau', '/eau/modifier', '/unknown', '/login']) {
@@ -38,7 +38,7 @@ test('only exact consultation paths can reload; nested forms remain excluded', (
 });
 
 test('dialogs, inline forms, focused fields, drafts and busy actions protect every safe page', () => {
-  for (const pathname of ['/', '/eau', '/chauffage']) {
+  for (const pathname of ['/', '/eau', '/chauffage', '/couts']) {
     for (const blocker of ['dialogOpen', 'formPresent', 'fieldActive', 'hasDraft', 'busy', 'interacting']) {
       const tracker = outdated();
       assert.equal(tracker.consumeReload({ ...consultation, pathname, [blocker]: true }), false, `${pathname}:${blocker}`);
