@@ -6,9 +6,6 @@
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; }
 .switch input { width: 20px; height: 20px; accent-color: var(--farm-accent); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.stepper { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: stretch; overflow: hidden; border: 1px solid var(--farm-divider); border-radius: 14px; background: var(--farm-input); }
-.card .stepper select { min-width: 0; width: 100%; border: 0; border-left: 1px solid var(--farm-divider); border-right: 1px solid var(--farm-divider); border-radius: 0; text-align: center; background: transparent; }
-.stepButton { display: grid; place-items: center; min-height: 58px; border: 0; background: transparent; color: var(--farm-text); cursor: pointer; touch-action: manipulation; }
-.stepButton:hover { background: color-mix(in srgb, var(--farm-accent) 12%, transparent); }
-.stepButton:focus-visible { outline: 3px solid var(--farm-accent); outline-offset: -3px; }
+.stepper { overflow: hidden; border: 1px solid var(--farm-divider); border-radius: 14px; background: var(--farm-input); }
+.card .stepper select { min-width: 0; width: 100%; min-height: 58px; border: 0; border-radius: 0; text-align: center; background: transparent; }
 @media (max-width: 430px) { .grid { grid-template-columns: 1fr; } }

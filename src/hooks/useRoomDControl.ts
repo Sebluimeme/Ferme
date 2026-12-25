@@ -104,8 +104,16 @@ export function useRoomDControl() {
         if (!response.ok) throw new Error(response.status === 412 ? "Demande déjà reçue. Vérifie l’état." : uncertain);
         await waitRoomDReceipt(base, id, token, controller.signal);
       } finally { clearTimeout(timeout); }
+      let confirmed: RoomDStatus | null = null;
+      const readBack = new AbortController();
+      const readBackTimeout = window.setTimeout(() => readBack.abort(), 12_000);
+      try {
+        confirmed = normalizeRoomDStatus(await readRoomDValue(base, "status", token, readBack.signal), Date.now());
+        if (confirmed) { setRaw((previous: unknown) => newerStatus(previous, confirmed)); setNow(Date.now()); }
+      } catch { /* L'accusé Home Assistant a déjà confirmé l'action. */ }
+      finally { window.clearTimeout(readBackTimeout); }
       setResult("Réglage confirmé par Home Assistant.");
-      void refresh().catch(() => {});
+      return confirmed;
     } catch (failure) {
       const message = failure instanceof Error && failure.name !== "AbortError" ? failure.message : uncertain;
       setError(message); throw new Error(message);
