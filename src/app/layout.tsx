@@ -4,6 +4,7 @@ import { AppProvider } from "@/store/store";
 import { ToastProvider } from "@/components/Toast";
 import AuthGate from "@/components/AuthGate";
 import RegisterSW from "./register-sw";
+import { getDeploymentVersion } from "@/lib/deployment-version";
 
 export const metadata: Metadata = {
   title: "La Ferme Tabouche",
@@ -24,8 +25,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1c1e" },
+    { media: "(prefers-color-scheme: light)", color: "#237549" },
+    { media: "(prefers-color-scheme: dark)", color: "#163e29" },
   ],
   viewportFit: "cover",
 };
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr">
       <body className="font-sans antialiased">
-        <RegisterSW loadedVersion={process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_APP_VERSION || null} />
+        <RegisterSW loadedVersion={getDeploymentVersion()} />
         <AppProvider>
           <ToastProvider>
             <AuthGate>

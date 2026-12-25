@@ -61,7 +61,7 @@
   --farm-danger-bg: #fff0ed;
   --farm-warning: #854d0e;
   --farm-warning-bg: #fff5de;
-  --farm-shadow: 0 12px 40px #0000001a;
+  --farm-shadow: 0 12px 40px #1d1d1f1a;
   --farm-tabs-height: 60px;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
